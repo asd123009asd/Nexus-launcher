@@ -1,0 +1,160 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --nexus-bg: #F3F4F8;
+    --nexus-surface: #FFFFFF;
+    --nexus-elevated: #EAECEF;
+    --nexus-text: #11131A;
+    --nexus-muted: #5C6170;
+    --nexus-border: rgba(17, 19, 26, 0.09);
+    --nexus-accent: #2563EB;
+    --nexus-accent-secondary: #5B67F1;
+  }
+
+  .dark {
+    --nexus-bg: #050507;
+    --nexus-surface: #101116;
+    --nexus-elevated: #191B23;
+    --nexus-text: #F5F5FA;
+    --nexus-muted: #A3A5B3;
+    --nexus-border: rgba(245, 245, 250, 0.09);
+    --nexus-accent: #6EB8FF;
+    --nexus-accent-secondary: #8E9BFF;
+  }
+
+  .theme-dark {
+    --nexus-bg: #0B0D12;
+    --nexus-surface: #141720;
+    --nexus-elevated: #1E222E;
+    --nexus-text: #F5F5FA;
+    --nexus-muted: #A3A5B3;
+    --nexus-border: rgba(245, 245, 250, 0.1);
+  }
+
+  html, body {
+    font-family: var(--font-sans);
+    background-color: var(--nexus-bg);
+    color: var(--nexus-text);
+    overflow-x: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(163, 165, 179, 0.25) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(163, 165, 179, 0.24);
+    border-radius: 9999px;
+  }
+}
+
+.nexus-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.nexus-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(163, 165, 179, 0.28);
+  outline: none;
+}
+
+.nexus-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--nexus-accent);
+  cursor: pointer;
+  border: 2px solid var(--nexus-surface);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nexus-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.nexus-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--nexus-accent);
+  cursor: pointer;
+  border: 2px solid var(--nexus-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes nexusFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nexusSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nexusSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-enter {
+  animation: nexusFadeUp var(--anim-duration, 240ms) var(--anim-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.anim-drawer {
+  animation: nexusSlideUp var(--anim-duration, 260ms) var(--anim-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.anim-panel {
+  animation: nexusSlideDown var(--anim-duration, 220ms) var(--anim-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}

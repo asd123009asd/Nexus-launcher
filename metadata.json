@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS Launcher",
+  "description": "An AMOLED Android 16 launcher experience inspired by Hyprland, end4-pC Quickshell, and Material Design 3 Expressive, paired with an exportable Kotlin and Jetpack Compose Phase 1 Android Studio project.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

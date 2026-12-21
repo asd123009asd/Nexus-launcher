@@ -1,0 +1,428 @@
+package com.nexus.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nexus.launcher.core.common.OemCompatibilityHelper
+import com.nexus.launcher.core.data.QuickTileId
+import com.nexus.launcher.core.design.NexusLauncherTheme
+import com.nexus.launcher.feature.home.HomeScreen
+import com.nexus.launcher.feature.home.HomeViewModel
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: HomeViewModel by viewModels()
+    private var pendingAppWidgetId: Int = -1
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            viewModel.returnToHomeScreen()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val state = viewModel.uiState.value
+                when {
+                    state.isDrawerOpen -> viewModel.closeDrawer()
+                    state.isSystemMonitorOpen -> viewModel.closeSystemMonitor()
+                    state.isNotificationCenterOpen -> viewModel.closeNotificationCenter()
+                    state.isMediaCenterOpen -> viewModel.closeMediaCenter()
+                    state.isDesktopModeOpen -> viewModel.closeDesktopMode()
+                    state.isSettingsOpen -> viewModel.closeSettingsCenter()
+                    state.isWallpaperEngineOpen -> viewModel.closeWallpaperEngine()
+                    state.isControlCenterOpen -> viewModel.closeControlCenter()
+                    state.isEditMode -> viewModel.setEditMode(false)
+                    else -> Unit // Root launcher stays home on back press.
+                }
+            }
+        })
+
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val lifecycleOwner = LocalLifecycleOwner.current
+            val app = application as NexusApplication
+
+            val launcherRoleRequest = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) { viewModel.refreshDefaultStatus() }
+
+            val photoPicker = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.PickVisualMedia()
+            ) { uri -> if (uri != null) viewModel.importWallpaperUri(uri) }
+
+            val calendarPermissionRequest = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { viewModel.refreshCalendar() }
+
+            val contactsPermissionRequest = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { viewModel.refreshContactsPermission() }
+
+            // Phase 4 Storage Access Framework launchers for Backup & Theme JSON
+            val exportBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/json")
+            ) { uri -> if (uri != null) viewModel.exportBackupToUri(uri) }
+
+            val importBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri -> if (uri != null) viewModel.previewBackupFromUri(uri) }
+
+            val exportThemeLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/json")
+            ) { uri -> if (uri != null) viewModel.exportActiveThemeToUri(uri) }
+
+            val importThemeLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri -> if (uri != null) viewModel.importThemeFromUri(uri) }
+
+            val widgetConfigureLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                val id = pendingAppWidgetId
+                pendingAppWidgetId = -1
+                if (result.resultCode == Activity.RESULT_OK && id >= 0) {
+                    viewModel.addBoundAndroidAppWidget(id)
+                } else if (id >= 0) {
+                    app.appWidgetHostManager.deleteWidgetId(id)
+                }
+            }
+
+            val widgetPickLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                val dataId = result.data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
+                val id = if (dataId >= 0) dataId else pendingAppWidgetId
+                if (result.resultCode == Activity.RESULT_OK && id >= 0) {
+                    val configIntent = app.appWidgetHostManager.createConfigureIntent(id)
+                    if (configIntent != null) {
+                        pendingAppWidgetId = id
+                        runCatching { widgetConfigureLauncher.launch(configIntent) }
+                            .onFailure {
+                                pendingAppWidgetId = -1
+                                viewModel.addBoundAndroidAppWidget(id)
+                            }
+                    } else {
+                        pendingAppWidgetId = -1
+                        viewModel.addBoundAndroidAppWidget(id)
+                    }
+                } else if (id >= 0) {
+                    pendingAppWidgetId = -1
+                    app.appWidgetHostManager.deleteWidgetId(id)
+                }
+            }
+
+            LaunchedEffect(
+                state.phase5.desktopPresentationAutoLaunch,
+                state.phase5.privacy.desktopModeEnabled,
+                state.desktopModeState.connectedDisplays,
+                state.allApps
+            ) {
+                if (
+                    state.phase5.desktopPresentationAutoLaunch &&
+                    state.phase5.privacy.desktopModeEnabled &&
+                    !state.desktopModeState.isPresentationShowing &&
+                    state.allApps.isNotEmpty()
+                ) {
+                    val supported = state.desktopModeState.connectedDisplays.firstOrNull { it.isPresentationSupported }
+                    if (supported != null) {
+                        app.desktopModeManager.showPresentationOn(
+                            activityContext = this@MainActivity,
+                            displayId = supported.displayId,
+                            apps = state.allApps,
+                            onLaunchApp = viewModel::launchApp
+                        )
+                    }
+                }
+            }
+
+            LaunchedEffect(state.desktopSettings.windowBrightness) {
+                val attrs = window.attributes
+                attrs.screenBrightness = if (state.desktopSettings.windowBrightness < 0f) {
+                    WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                } else {
+                    state.desktopSettings.windowBrightness.coerceIn(0.08f, 1f)
+                }
+                window.attributes = attrs
+            }
+
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> {
+                            app.appWidgetHostManager.startListening()
+                            app.desktopModeManager.startListening()
+                            viewModel.setForeground(true)
+                        }
+                        Lifecycle.Event.ON_STOP -> {
+                            viewModel.setForeground(false)
+                            app.appWidgetHostManager.stopListening()
+                            app.desktopModeManager.stopListening()
+                        }
+                        Lifecycle.Event.ON_RESUME -> {
+                            viewModel.refreshDefaultStatus()
+                            viewModel.refreshSystemStatus()
+                            viewModel.refreshCalendar()
+                            viewModel.refreshMedia()
+                            viewModel.refreshNotifications()
+                            viewModel.refreshContactsPermission()
+                            viewModel.refreshDiagnostics()
+                        }
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            NexusLauncherTheme(
+                amoledBlack = state.settings.amoledBlack,
+                useDynamicColor = state.settings.useDynamicColor,
+                darkTheme = state.desktopSettings.darkThemeEnabled,
+                customPalette = state.desktopSettings.customPalette,
+                themeMode = state.phase4.themeMode,
+                activeThemeSpec = state.phase4.customThemeSpec,
+                appearance = state.phase4.appearance,
+                motionConfig = state.phase4.motion
+            ) {
+                HomeScreen(
+                    state = state,
+                    appWidgetHostManager = app.appWidgetHostManager,
+                    onLoadIcon = viewModel::loadIconBitmap,
+                    onLoadWallpaperPreview = viewModel::loadWallpaperPreview,
+                    onToggleClockFormat = viewModel::toggleClockFormat,
+                    onOpenDrawer = viewModel::openDrawer,
+                    onCloseDrawer = viewModel::closeDrawer,
+                    onOpenControlCenter = viewModel::openControlCenter,
+                    onCloseControlCenter = viewModel::closeControlCenter,
+                    onOpenWallpaperEngine = viewModel::openWallpaperEngine,
+                    onCloseWallpaperEngine = viewModel::closeWallpaperEngine,
+                    onOpenSettingsCenter = { viewModel.openSettingsCenter() },
+                    onCloseSettingsCenter = viewModel::closeSettingsCenter,
+                    onSetEditMode = viewModel::setEditMode,
+                    onSearchQueryChange = viewModel::updateSearchQuery,
+                    onSubmitSearch = viewModel::submitSearch,
+                    onClearSearchHistory = viewModel::clearSearchHistory,
+                    onCategoryChange = viewModel::setCategory,
+                    onSortChange = viewModel::setSortOrder,
+                    onToggleShowHidden = viewModel::toggleShowHiddenOnly,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onToggleDockPin = viewModel::toggleDockPin,
+                    onToggleHidden = viewModel::toggleHidden,
+                    onReorderDock = viewModel::reorderDock,
+                    onUpdateDockStyle = viewModel::updateDockStyle,
+                    onUpdateDrawerLayout = viewModel::updateDrawerLayout,
+                    onLaunchApp = viewModel::launchApp,
+                    onOpenAppInfo = viewModel::openAppInfo,
+                    onSetDefaultLauncher = {
+                        val (primary, fallbacks) = OemCompatibilityHelper.createBestDefaultLauncherIntent(this)
+                        runCatching { launcherRoleRequest.launch(primary) }
+                            .onFailure {
+                                OemCompatibilityHelper.launchIntentWithFallback(
+                                    context = this,
+                                    primary = fallbacks.first(),
+                                    fallbacks = fallbacks.drop(1),
+                                    onError = viewModel::showMessage
+                                )
+                            }
+                    },
+                    onDismissDefaultBanner = viewModel::dismissDefaultBanner,
+                    onToggleControlCenterExpanded = viewModel::toggleControlCenterExpanded,
+                    onToggleDarkTheme = viewModel::toggleDarkTheme,
+                    onBrightnessChange = viewModel::setBrightness,
+                    onVolumeChange = viewModel::setMediaVolume,
+                    onMoveQuickTile = viewModel::moveQuickTile,
+                    onToggleQuickTileVisibility = viewModel::toggleQuickTileVisibility,
+                    onOpenTileAction = { tile ->
+                        val (primary, fallbacks) = when (tile) {
+                            QuickTileId.WIFI -> app.systemStatusRepository.createInternetPanelIntent() to
+                                listOf(Intent(Settings.ACTION_WIFI_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+                            QuickTileId.BLUETOOTH -> app.systemStatusRepository.createBluetoothSettingsIntent() to
+                                listOf(Intent(Settings.ACTION_SETTINGS))
+                            QuickTileId.AIRPLANE -> app.systemStatusRepository.createAirplaneSettingsIntent() to
+                                listOf(Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+                            QuickTileId.ROTATION -> app.systemStatusRepository.createDisplaySettingsIntent() to
+                                listOf(Intent(Settings.ACTION_SETTINGS))
+                            QuickTileId.BATTERY -> OemCompatibilityHelper.createBatteryUsageIntent() to
+                                listOf(Intent(Settings.ACTION_SETTINGS))
+                            QuickTileId.DARK_MODE -> null to emptyList()
+                        }
+                        if (primary != null) {
+                            OemCompatibilityHelper.launchIntentWithFallback(
+                                context = this,
+                                primary = primary,
+                                fallbacks = fallbacks,
+                                onError = viewModel::showMessage
+                            )
+                        }
+                    },
+                    onOpenWriteSettings = {
+                        OemCompatibilityHelper.launchIntentWithFallback(
+                            context = this,
+                            primary = OemCompatibilityHelper.createWriteSettingsIntent(this),
+                            fallbacks = listOf(OemCompatibilityHelper.createAppDetailsIntent(this), Intent(Settings.ACTION_SETTINGS)),
+                            onError = viewModel::showMessage
+                        )
+                    },
+                    onOpenSystemSettings = {
+                        OemCompatibilityHelper.launchIntentWithFallback(
+                            context = this,
+                            primary = Intent(Settings.ACTION_SETTINGS),
+                            fallbacks = emptyList(),
+                            onError = viewModel::showMessage
+                        )
+                    },
+                    onOpenAppDetails = {
+                        OemCompatibilityHelper.launchIntentWithFallback(
+                            context = this,
+                            primary = OemCompatibilityHelper.createAppDetailsIntent(this),
+                            fallbacks = listOf(Intent(Settings.ACTION_SETTINGS)),
+                            onError = viewModel::showMessage
+                        )
+                    },
+                    onOpenBatterySettings = {
+                        OemCompatibilityHelper.launchIntentWithFallback(
+                            context = this,
+                            primary = OemCompatibilityHelper.createAppDetailsIntent(this),
+                            fallbacks = listOf(
+                                OemCompatibilityHelper.createBatteryOptimizationListIntent(),
+                                OemCompatibilityHelper.createBatteryUsageIntent(),
+                                Intent(Settings.ACTION_SETTINGS)
+                            ),
+                            onError = viewModel::showMessage
+                        )
+                    },
+                    onRefreshDiagnostics = viewModel::refreshDiagnostics,
+                    onAddBuiltInWidget = viewModel::addBuiltInWidget,
+                    onAddAndroidAppWidget = {
+                        val id = app.appWidgetHostManager.allocateWidgetId()
+                        pendingAppWidgetId = id
+                        runCatching {
+                            widgetPickLauncher.launch(app.appWidgetHostManager.createPickIntent(id))
+                        }.onFailure {
+                            pendingAppWidgetId = -1
+                            app.appWidgetHostManager.deleteWidgetId(id)
+                            viewModel.showMessage("Widget picker unavailable on this device.")
+                        }
+                    },
+                    onUpdateWidget = viewModel::updateWidget,
+                    onRemoveWidget = viewModel::removeWidget,
+                    onMoveWidget = viewModel::moveWidget,
+                    onSaveWeatherLocation = viewModel::saveWeatherLocation,
+                    onRefreshWeather = { viewModel.refreshWeather(force = true) },
+                    onRequestCalendarPermission = {
+                        calendarPermissionRequest.launch(Manifest.permission.READ_CALENDAR)
+                    },
+                    onRequestMediaAccess = {
+                        OemCompatibilityHelper.launchIntentWithFallback(
+                            context = this,
+                            primary = OemCompatibilityHelper.createNotificationAccessIntent(),
+                            fallbacks = listOf(OemCompatibilityHelper.createAppDetailsIntent(this), Intent(Settings.ACTION_SETTINGS)),
+                            onError = viewModel::showMessage
+                        )
+                    },
+                    onMediaPrev = viewModel::mediaPrevious,
+                    onMediaToggle = viewModel::mediaTogglePlayPause,
+                    onMediaNext = viewModel::mediaNext,
+                    onSelectWallpaperKey = viewModel::extractPalettePreview,
+                    onPickLocalPhoto = {
+                        photoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onToggleFavoriteWallpaper = viewModel::toggleFavoriteWallpaper,
+                    onApplyWallpaper = viewModel::applyWallpaper,
+                    onApplyPalette = viewModel::applyExtractedPalette,
+                    onResetPalette = viewModel::resetCustomPalette,
+                    onSelectThemeMode = viewModel::selectThemeMode,
+                    onApplyThemePreset = viewModel::applyThemePreset,
+                    onUpdateCustomThemeSpec = viewModel::updateCustomThemeSpec,
+                    onSaveCustomTheme = viewModel::saveCustomTheme,
+                    onDeleteSavedTheme = viewModel::deleteSavedTheme,
+                    onApplyExtractedPaletteFromSettings = {
+                        val pal = state.previewPalette ?: state.desktopSettings.customPalette
+                        if (pal != null) viewModel.applyExtractedPalette(pal)
+                    },
+                    onImportThemeJson = { importThemeLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onExportThemeJson = { exportThemeLauncher.launch("nexus-theme.json") },
+                    onUpdateAppearance = viewModel::updateAppearance,
+                    onUpdateHomeLayout = viewModel::updateHomeLayout,
+                    onRestoreDefaultLayout = viewModel::restoreDefaultLayout,
+                    onUpdateDockAdvanced = viewModel::updateDockAdvanced,
+                    onToggleDockLabels = viewModel::toggleDockLabels,
+                    onUpdateMotion = viewModel::updateMotion,
+                    onUpdateGestures = viewModel::updateGestures,
+                    onExportBackup = { exportBackupLauncher.launch("nexus-launcher-backup-v1.json") },
+                    onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onConfirmRestoreBackup = viewModel::confirmRestoreBackup,
+                    onDismissBackupPreview = viewModel::dismissBackupPreview,
+                    onResetAllPhase4 = viewModel::resetAllPhase4Defaults,
+                    onOpenSystemMonitor = viewModel::openSystemMonitor,
+                    onCloseSystemMonitor = viewModel::closeSystemMonitor,
+                    onSelectMonitorRefresh = viewModel::selectMonitorRefresh,
+                    onRefreshSystemStatus = viewModel::refreshSystemStatus,
+                    onOpenNotificationCenter = viewModel::openNotificationCenter,
+                    onCloseNotificationCenter = viewModel::closeNotificationCenter,
+                    onToggleGroupNotifications = viewModel::toggleGroupNotifications,
+                    onOpenNotification = viewModel::openNotification,
+                    onDismissNotification = viewModel::dismissNotification,
+                    onClearAllNotifications = viewModel::clearAllNotifications,
+                    onOpenMediaCenter = viewModel::openMediaCenter,
+                    onCloseMediaCenter = viewModel::closeMediaCenter,
+                    onMediaSeekTo = viewModel::mediaSeekTo,
+                    onOpenDesktopMode = viewModel::openDesktopMode,
+                    onCloseDesktopMode = viewModel::closeDesktopMode,
+                    onToggleDesktopAutoLaunch = viewModel::setDesktopAutoLaunch,
+                    onRefreshDisplays = app.desktopModeManager::refreshDisplays,
+                    onLaunchDesktopPresentation = { displayId ->
+                        app.desktopModeManager.showPresentationOn(
+                            activityContext = this@MainActivity,
+                            displayId = displayId,
+                            apps = state.allApps,
+                            onLaunchApp = viewModel::launchApp
+                        ).onFailure { err ->
+                            viewModel.showMessage(err.message ?: "Unable to launch desktop shell.")
+                        }
+                    },
+                    onStopDesktopPresentation = app.desktopModeManager::dismissPresentation,
+                    onTogglePlugin = viewModel::togglePlugin,
+                    onToggleAutomationGlobal = viewModel::toggleAutomationGlobal,
+                    onToggleAutomationRule = viewModel::toggleAutomationRule,
+                    onEvaluateAutomationNow = viewModel::evaluateAutomationNow,
+                    onUpdateFloatingUtilities = viewModel::updateFloatingUtilities,
+                    onUpdatePrivacyControls = viewModel::updatePrivacyControls,
+                    onRequestContactsPermission = {
+                        contactsPermissionRequest.launch(Manifest.permission.READ_CONTACTS)
+                    },
+                    onBuildSmartSearch = viewModel::buildSmartSearchResults,
+                    onSmartResultClick = viewModel::handleSmartSearchResult,
+                    onDismissMessage = viewModel::clearError
+                )
+            }
+        }
+    }
+}

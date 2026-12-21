@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle geometric outer frame inside adaptive icon safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,26L74,26A8,8 0 0,1 82,34L82,74A8,8 0 0,1 74,82L34,82A8,8 0 0,1 26,74L26,34A8,8 0 0,1 34,26Z"
+        android:strokeWidth="2.5"
+        android:strokeColor="#3382B8E0" />
+    <!-- Minimal NEXUS N monogram -->
+    <path
+        android:fillColor="#82B8E0"
+        android:pathData="M36,72L36,36L44,36L64,59L64,36L72,36L72,72L64,72L44,49L44,72Z" />
+</vector>

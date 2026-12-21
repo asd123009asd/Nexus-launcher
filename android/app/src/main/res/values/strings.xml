@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">NEXUS Launcher</string>
+    <string name="set_default_title">Set NEXUS as your default home</string>
+    <string name="set_default_body">Choose NEXUS Launcher when pressing Home so it replaces your system home screen cleanly without modifying Android.</string>
+    <string name="set_default_action">Set default</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="open_settings">System settings</string>
+    <string name="home_unavailable">Unable to launch application.</string>
+    <string name="dock_empty">No launchable apps found yet.</string>
+    <string name="default_status_active">Default Home</string>
+    <string name="media_listener_label">NEXUS Notifications &amp; Media</string>
+    <string name="control_center_title">Control Center</string>
+    <string name="wallpaper_engine_title">Wallpaper Engine</string>
+    <string name="widget_board_title">Widgets</string>
+    <string name="system_monitor_title">System Monitor</string>
+    <string name="notification_center_title">Notification Center</string>
+    <string name="media_center_title">Media Center</string>
+    <string name="desktop_mode_title">Desktop Mode</string>
+    <string name="desktop_mode_unsupported">No compatible external display detected. Connect an HDMI/USB-C display or use a supported wireless display to enable the desktop shell.</string>
+</resources>
