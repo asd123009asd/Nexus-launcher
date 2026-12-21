@@ -20,7 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.R
+import com.nexus.launcher.core.design.LocalNexusAppearance
 import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 
 @Composable
 fun DefaultLauncherCard(
@@ -28,25 +30,28 @@ fun DefaultLauncherCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val theme = LocalNexusThemeSpec.current
+    val appearance = LocalNexusAppearance.current
     val shape = RoundedCornerShape(NexusTokens.CardCornerRadius)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(NexusTokens.GlassSurface)
-            .border(1.dp, NexusTokens.HairlineBorder, shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .background(NexusTokens.glassSurface(theme, appearance.surfaceOpacity))
+            .border(1.dp, NexusTokens.borderColor(theme), shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = stringResource(R.string.set_default_title),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = theme.textPrimary
         )
         Text(
             text = stringResource(R.string.set_default_body),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = theme.textSecondary
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -56,18 +61,21 @@ fun DefaultLauncherCard(
             TextButton(onClick = onDismiss) {
                 Text(
                     text = stringResource(R.string.dismiss),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = theme.textSecondary
                 )
             }
             Button(
                 onClick = onSetDefault,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = NexusTokens.BackgroundAmoled
+                    containerColor = theme.primary,
+                    contentColor = NexusTokens.onAccent(theme)
                 )
             ) {
-                Text(text = stringResource(R.string.set_default_action))
+                Text(
+                    text = stringResource(R.string.set_default_action),
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
     }

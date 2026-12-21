@@ -2,8 +2,6 @@ package com.nexus.launcher.feature.wallpaper
 
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Palette
@@ -59,7 +56,11 @@ import com.nexus.launcher.core.data.ExtractedPalette
 import com.nexus.launcher.core.data.WallpaperCropMode
 import com.nexus.launcher.core.data.WallpaperPresetId
 import com.nexus.launcher.core.data.WallpaperTarget
+import com.nexus.launcher.core.design.NexusCloseButton
 import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.motion.LocalNexusMotion
+import com.nexus.launcher.core.motion.MotionEngine
+import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 
 @Composable
 fun WallpaperEngineOverlay(
@@ -80,10 +81,15 @@ fun WallpaperEngineOverlay(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val motion = LocalNexusMotion.current
+    val theme = LocalNexusThemeSpec.current
+    val borderColor = NexusTokens.borderColor(theme)
+    val innerFill = NexusTokens.innerCardFill(theme)
+
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = MotionEngine.overlayEnter(motion.config, motion.systemScale),
+        exit = MotionEngine.overlayExit(motion.config, motion.systemScale),
         modifier = modifier
     ) {
         var selectedKey by remember(activeKey) { mutableStateOf(activeKey) }
@@ -95,7 +101,6 @@ fun WallpaperEngineOverlay(
             onSelectKey(selectedKey)
         }
 
-        val contentScale = ContentScale.Crop
         val alignment = when (cropMode) {
             WallpaperCropMode.TOP_FOCUS -> Alignment.TopCenter
             WallpaperCropMode.BOTTOM_FOCUS -> Alignment.BottomCenter
@@ -107,7 +112,7 @@ fun WallpaperEngineOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(NexusTokens.BackgroundAmoled.copy(alpha = 0.96f))
+                .background(NexusTokens.drawerBackground(theme, 0.96f))
         ) {
             Column(
                 modifier = Modifier
@@ -116,7 +121,7 @@ fun WallpaperEngineOverlay(
                     .navigationBarsPadding()
                     .displayCutoutPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .padding(horizontal = NexusTokens.HorizontalPadding, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Header
@@ -125,17 +130,18 @@ fun WallpaperEngineOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Wallpaper Engine", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("AMOLED gallery · Photo Picker · Palette extraction", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Wallpaper Engine", style = MaterialTheme.typography.titleLarge, color = theme.textPrimary)
+                        Text("AMOLED gallery · Photo Picker · Palette extraction", style = MaterialTheme.typography.labelSmall, color = theme.textSecondary)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onPickLocalPhoto) {
-                            Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = "Pick photo from gallery", tint = MaterialTheme.colorScheme.primary)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onPickLocalPhoto, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = "Pick photo from gallery", tint = theme.primary, modifier = Modifier.size(19.dp))
                         }
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close wallpaper engine", tint = MaterialTheme.colorScheme.onSurface)
-                        }
+                        NexusCloseButton(onClick = onClose, contentDescription = "Close wallpaper engine")
                     }
                 }
 
@@ -150,14 +156,14 @@ fun WallpaperEngineOverlay(
                             .width(126.dp)
                             .aspectRatio(9f / 19f)
                             .clip(RoundedCornerShape(22.dp))
-                            .background(NexusTokens.Surface)
-                            .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(22.dp))
+                            .background(innerFill)
+                            .border(1.dp, borderColor, RoundedCornerShape(22.dp))
                     ) {
                         previewBitmap?.let { bmp ->
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = "Wallpaper preview",
-                                contentScale = contentScale,
+                                contentScale = ContentScale.Crop,
                                 alignment = alignment,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -169,13 +175,13 @@ fun WallpaperEngineOverlay(
                                 .padding(6.dp)
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(NexusTokens.BackgroundAmoled.copy(alpha = 0.6f))
+                                .background(Color.Black.copy(alpha = 0.52f))
                         ) {
                             Icon(
                                 imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                 contentDescription = "Toggle favorite wallpaper",
-                                tint = if (isFav) MaterialTheme.colorScheme.primary else Color.White,
-                                modifier = Modifier.size(16.dp)
+                                tint = if (isFav) theme.primary else Color.White,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
@@ -187,20 +193,22 @@ fun WallpaperEngineOverlay(
                         Text(
                             text = formatWallpaperLabel(selectedKey),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = theme.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             WallpaperCropMode.entries.forEach { mode ->
                                 val active = cropMode == mode
+                                val modeShape = RoundedCornerShape(NexusTokens.ChipCornerRadius)
                                 Text(
                                     text = mode.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (active) NexusTokens.BackgroundAmoled else MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (active) NexusTokens.onAccent(theme) else theme.textSecondary,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) MaterialTheme.colorScheme.primary else NexusTokens.ElevatedSurface)
+                                        .clip(modeShape)
+                                        .background(if (active) theme.primary else innerFill)
+                                        .border(1.dp, if (active) theme.primary else borderColor, modeShape)
                                         .clickable { cropMode = mode }
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
@@ -210,12 +218,13 @@ fun WallpaperEngineOverlay(
                         Button(
                             onClick = { onApplyWallpaper(selectedKey, WallpaperTarget.HOME, cropMode) },
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = NexusTokens.BackgroundAmoled
+                                containerColor = theme.primary,
+                                contentColor = NexusTokens.onAccent(theme)
                             )
                         ) {
-                            Text("Apply Home Screen")
+                            Text("Apply Home Screen", style = MaterialTheme.typography.labelLarge)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -225,38 +234,38 @@ fun WallpaperEngineOverlay(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(NexusTokens.ElevatedSurface)
-                                    .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(12.dp))
+                                    .background(innerFill)
+                                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
                                     .clickable { onApplyWallpaper(selectedKey, WallpaperTarget.LOCK, cropMode) }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Lock", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Lock", style = MaterialTheme.typography.labelLarge, color = theme.textPrimary)
                             }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(NexusTokens.ElevatedSurface)
-                                    .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(12.dp))
+                                    .background(innerFill)
+                                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
                                     .clickable { onApplyWallpaper(selectedKey, WallpaperTarget.BOTH, cropMode) }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Both", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Both", style = MaterialTheme.typography.labelLarge, color = theme.textPrimary)
                             }
                         }
                     }
                 }
 
-                // Dynamic Color Extraction Preview (Phase 4 Theme Engine ready)
+                // Dynamic Color Extraction Preview
                 previewPalette?.let { palette ->
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
-                            .background(NexusTokens.Surface)
-                            .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(20.dp))
+                            .background(innerFill)
+                            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -269,14 +278,14 @@ fun WallpaperEngineOverlay(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Palette, contentDescription = null, tint = palette.primaryAccent, modifier = Modifier.size(18.dp))
-                                Text("Extracted Palette", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                                Icon(Icons.Rounded.Palette, contentDescription = null, tint = palette.primaryAccent, modifier = Modifier.size(17.dp))
+                                Text("Extracted Palette", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
                             }
                             if (appliedPalette != null) {
                                 Text(
                                     text = "Reset",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = theme.textSecondary,
                                     modifier = Modifier.clickable(onClick = onResetPalette)
                                 )
                             }
@@ -290,19 +299,20 @@ fun WallpaperEngineOverlay(
                         Button(
                             onClick = { onApplyPalette(palette) },
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.primaryAccent,
                                 contentColor = NexusTokens.BackgroundAmoled
                             )
                         ) {
-                            Text("Apply Extracted Colors")
+                            Text("Apply Extracted Colors", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
 
                 // AMOLED Collection
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("AMOLED Collection", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("AMOLED Collection", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -326,7 +336,7 @@ fun WallpaperEngineOverlay(
                                     )
                                     .border(
                                         width = if (selected) 2.dp else 1.dp,
-                                        color = if (selected) MaterialTheme.colorScheme.primary else NexusTokens.HairlineBorder,
+                                        color = if (selected) theme.primary else borderColor,
                                         shape = RoundedCornerShape(18.dp)
                                     )
                                     .clickable { selectedKey = key }
@@ -334,7 +344,7 @@ fun WallpaperEngineOverlay(
                             ) {
                                 Text(
                                     text = preset.title,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = Color.White,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -345,7 +355,6 @@ fun WallpaperEngineOverlay(
                     }
                 }
 
-                // Local Imported Photos (Android Photo Picker)
                 if (localKeys.isNotEmpty()) {
                     WallpaperKeyStrip(
                         title = "Local Photos",
@@ -390,8 +399,10 @@ private fun WallpaperKeyStrip(
     onLoadPreview: suspend (String) -> Bitmap?,
     onSelect: (String) -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
+    val borderColor = NexusTokens.borderColor(theme)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -405,10 +416,10 @@ private fun WallpaperKeyStrip(
                         .width(86.dp)
                         .height(132.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(NexusTokens.ElevatedSurface)
+                        .background(NexusTokens.innerCardFill(theme))
                         .border(
                             width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) MaterialTheme.colorScheme.primary else NexusTokens.HairlineBorder,
+                            color = if (selected) theme.primary else borderColor,
                             shape = RoundedCornerShape(16.dp)
                         )
                         .clickable { onSelect(key) }
@@ -429,6 +440,7 @@ private fun WallpaperKeyStrip(
 
 @Composable
 private fun PaletteSwatch(label: String, color: Color) {
+    val theme = LocalNexusThemeSpec.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -438,9 +450,9 @@ private fun PaletteSwatch(label: String, color: Color) {
                 .size(34.dp)
                 .clip(CircleShape)
                 .background(color)
-                .border(1.dp, NexusTokens.HairlineBorder, CircleShape)
+                .border(1.dp, NexusTokens.borderColor(theme), CircleShape)
         )
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = theme.textSecondary)
     }
 }
 

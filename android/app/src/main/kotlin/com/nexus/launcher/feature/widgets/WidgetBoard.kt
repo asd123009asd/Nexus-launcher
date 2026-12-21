@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,7 +52,10 @@ import com.nexus.launcher.core.data.MediaPlaybackState
 import com.nexus.launcher.core.data.UpcomingCalendarEvent
 import com.nexus.launcher.core.data.WeatherLocationConfig
 import com.nexus.launcher.core.data.WeatherUiState
+import com.nexus.launcher.core.design.LocalNexusAppearance
+import com.nexus.launcher.core.design.NexusSlider
 import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import com.nexus.launcher.core.widgets.AppWidgetHostManager
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
@@ -84,6 +86,8 @@ fun WidgetBoard(
     onMediaNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val theme = LocalNexusThemeSpec.current
+    val appearance = LocalNexusAppearance.current
     var editingWidget by remember { mutableStateOf<LauncherWidgetConfig?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showWeatherDialog by remember { mutableStateOf(false) }
@@ -95,7 +99,7 @@ fun WidgetBoard(
             .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(top = 12.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(NexusTokens.WidgetGap)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -105,23 +109,23 @@ fun WidgetBoard(
             Text(
                 text = "Desktop Widgets",
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = theme.textPrimary
             )
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(14.dp))
-                    .background(NexusTokens.GlassSurface)
-                    .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(14.dp))
+                    .background(NexusTokens.glassSurface(theme, appearance.surfaceOpacity))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(14.dp))
                     .clickable { showAddDialog = true }
                     .padding(horizontal = 12.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = theme.primary, modifier = Modifier.size(16.dp))
                 Text(
                     text = "Add",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = theme.textPrimary
                 )
             }
         }
@@ -130,28 +134,27 @@ fun WidgetBoard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(NexusTokens.GlassSurface)
-                    .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(NexusTokens.CardCornerRadius))
+                    .background(NexusTokens.widgetSurface(theme, appearance.surfaceOpacity))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(NexusTokens.CardCornerRadius))
                     .clickable { showAddDialog = true }
-                    .padding(22.dp)
+                    .padding(20.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("No widgets on board", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("No widgets on board", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
                     Text(
                         "Tap Add to place built-in clocks, calendar, live weather, system monitor, media controls, or native Android AppWidgets.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = theme.textSecondary
                     )
                 }
             }
         } else {
-            // Pair consecutive half-width widgets into responsive 2-column rows.
             val rows = remember(widgets) { packWidgetRows(widgets) }
             rows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(NexusTokens.WidgetGap)
                 ) {
                     rowItems.forEach { (index, widget) ->
                         WidgetHostCard(
@@ -257,6 +260,7 @@ private fun WidgetHostCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     var cumulativeDrag by remember { mutableFloatStateOf(0f) }
     val shape = RoundedCornerShape(widget.cornerRadiusDp.dp)
 
@@ -264,10 +268,10 @@ private fun WidgetHostCard(
         modifier = modifier
             .height(widget.heightDp.dp)
             .clip(shape)
-            .background(NexusTokens.Surface.copy(alpha = widget.bgOpacity))
+            .background(NexusTokens.widgetSurface(theme, widget.bgOpacity))
             .border(
                 width = 1.dp,
-                color = if (isEditMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else NexusTokens.HairlineBorder,
+                color = if (isEditMode) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme),
                 shape = shape
             )
             .pointerInput(index, totalCount, isEditMode) {
@@ -291,18 +295,19 @@ private fun WidgetHostCard(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(NexusTokens.BackgroundAmoled.copy(alpha = 0.85f))
+                    .background(NexusTokens.panelBackground(theme, 0.92f))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(12.dp))
                     .padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { if (index > 0) onMove(index, index - 1) }, enabled = index > 0, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", tint = theme.textPrimary, modifier = Modifier.size(15.dp))
                 }
                 IconButton(onClick = { if (index < totalCount - 1) onMove(index, index + 1) }, enabled = index < totalCount - 1, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", tint = theme.textPrimary, modifier = Modifier.size(15.dp))
                 }
                 IconButton(onClick = onOpenConfig, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.Tune, contentDescription = "Configure widget", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Tune, contentDescription = "Configure widget", tint = theme.primary, modifier = Modifier.size(15.dp))
                 }
                 IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove widget", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(15.dp))
@@ -317,12 +322,13 @@ private fun AndroidAppWidgetCard(
     appWidgetId: Int,
     appWidgetHostManager: AppWidgetHostManager
 ) {
+    val theme = LocalNexusThemeSpec.current
     if (appWidgetId < 0 || appWidgetHostManager.getWidgetInfo(appWidgetId) == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 text = "Android widget unavailable",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = theme.textSecondary
             )
         }
         return
@@ -343,10 +349,13 @@ private fun AddWidgetDialog(
     onSelectAndroidWidget: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = NexusTokens.Surface,
-        title = { Text("Add Widget") },
+        containerColor = NexusTokens.panelBackground(theme, 0.96f),
+        titleContentColor = theme.textPrimary,
+        textContentColor = theme.textSecondary,
+        title = { Text("Add Widget", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -357,22 +366,24 @@ private fun AddWidgetDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(NexusTokens.ElevatedSurface)
+                            .background(NexusTokens.innerCardFill(theme))
+                            .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(12.dp))
                             .clickable { onSelectBuiltIn(kind) }
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(kind.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text("${kind.defaultHeightDp}dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(kind.label, style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
+                        Text("${kind.defaultHeightDp}dp", style = MaterialTheme.typography.labelMedium, color = theme.textSecondary)
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Button(
                     onClick = onSelectAndroidWidget,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = NexusTokens.BackgroundAmoled
+                        containerColor = theme.primary,
+                        contentColor = NexusTokens.onAccent(theme)
                     )
                 ) {
                     Text("Pick Native Android Widget")
@@ -380,7 +391,7 @@ private fun AddWidgetDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text("Close", color = theme.primary) }
         }
     )
 }
@@ -392,19 +403,22 @@ private fun WidgetCustomizeDialog(
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     var draft by remember(widget) { mutableStateOf(widget) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = NexusTokens.Surface,
-        title = { Text("Customize ${widget.kind.label}") },
+        containerColor = NexusTokens.panelBackground(theme, 0.96f),
+        titleContentColor = theme.textPrimary,
+        textContentColor = theme.textPrimary,
+        title = { Text("Customize ${widget.kind.label}", style = MaterialTheme.typography.titleLarge) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Full width (2 cols)")
+                    Text("Full width (2 cols)", style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = draft.spanColumns == 2,
                         onCheckedChange = { draft = draft.copy(spanColumns = if (it) 2 else 1) }
@@ -416,33 +430,33 @@ private fun WidgetCustomizeDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("24-hour clock")
+                        Text("24-hour clock", style = MaterialTheme.typography.bodyMedium)
                         Switch(
                             checked = draft.use24Hour,
                             onCheckedChange = { draft = draft.copy(use24Hour = it) }
                         )
                     }
                 }
-                Text("Height: ${draft.heightDp}dp", style = MaterialTheme.typography.labelMedium)
-                Slider(
+                Text("Height: ${draft.heightDp}dp", style = MaterialTheme.typography.labelMedium, color = theme.textSecondary)
+                NexusSlider(
                     value = draft.heightDp.toFloat(),
                     onValueChange = { draft = draft.copy(heightDp = it.roundToInt()) },
                     valueRange = 96f..300f
                 )
-                Text("Opacity: ${(draft.bgOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
-                Slider(
+                Text("Opacity: ${(draft.bgOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = theme.textSecondary)
+                NexusSlider(
                     value = draft.bgOpacity,
                     onValueChange = { draft = draft.copy(bgOpacity = it) },
                     valueRange = 0.25f..0.96f
                 )
-                Text("Corner radius: ${draft.cornerRadiusDp}dp", style = MaterialTheme.typography.labelMedium)
-                Slider(
+                Text("Corner radius: ${draft.cornerRadiusDp}dp", style = MaterialTheme.typography.labelMedium, color = theme.textSecondary)
+                NexusSlider(
                     value = draft.cornerRadiusDp.toFloat(),
                     onValueChange = { draft = draft.copy(cornerRadiusDp = it.roundToInt()) },
                     valueRange = 10f..34f
                 )
-                Text("Padding: ${draft.paddingDp}dp", style = MaterialTheme.typography.labelMedium)
-                Slider(
+                Text("Padding: ${draft.paddingDp}dp", style = MaterialTheme.typography.labelMedium, color = theme.textSecondary)
+                NexusSlider(
                     value = draft.paddingDp.toFloat(),
                     onValueChange = { draft = draft.copy(paddingDp = it.roundToInt()) },
                     valueRange = 8f..24f
@@ -455,7 +469,14 @@ private fun WidgetCustomizeDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(draft) }) { Text("Save") }
+            Button(
+                onClick = { onSave(draft) },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = theme.primary,
+                    contentColor = NexusTokens.onAccent(theme)
+                )
+            ) { Text("Save") }
         }
     )
 }
@@ -466,20 +487,23 @@ private fun WeatherConfigDialog(
     onSave: (WeatherLocationConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     var label by remember { mutableStateOf(initial.label) }
     var latText by remember { mutableStateOf(initial.latitude?.toString().orEmpty()) }
     var lonText by remember { mutableStateOf(initial.longitude?.toString().orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = NexusTokens.Surface,
-        title = { Text("Configure Live Weather") },
+        containerColor = NexusTokens.panelBackground(theme, 0.96f),
+        titleContentColor = theme.textPrimary,
+        textContentColor = theme.textSecondary,
+        title = { Text("Configure Live Weather", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Uses Open-Meteo HTTPS API with your chosen coordinates (no API key or location permission required).",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = theme.textSecondary
                 )
                 OutlinedTextField(
                     value = label,
@@ -502,7 +526,7 @@ private fun WeatherConfigDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", color = theme.textSecondary) }
         },
         confirmButton = {
             Button(
@@ -514,7 +538,12 @@ private fun WeatherConfigDialog(
                     } else {
                         onSave(WeatherLocationConfig())
                     }
-                }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = theme.primary,
+                    contentColor = NexusTokens.onAccent(theme)
+                )
             ) {
                 Text("Save")
             }

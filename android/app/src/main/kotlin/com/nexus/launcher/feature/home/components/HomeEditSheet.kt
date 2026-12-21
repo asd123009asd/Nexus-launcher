@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.LauncherSettings
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusSlider
 import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import kotlin.math.roundToInt
 
 @Composable
@@ -38,13 +40,15 @@ fun HomeEditSheet(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(26.dp)
+    val theme = LocalNexusThemeSpec.current
+    val shape = RoundedCornerShape(NexusTokens.SheetCornerRadius)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(NexusTokens.Surface.copy(alpha = 0.96f))
-            .border(1.dp, NexusTokens.HairlineBorder, shape)
+            .background(NexusTokens.panelBackground(theme, 0.94f))
+            .border(1.dp, NexusTokens.borderColor(theme), shape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -53,44 +57,60 @@ fun HomeEditSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Customize Home & Dock",
                     style = MaterialTheme.typography.titleMedium,
-                    color = NexusTokens.TextPrimary
+                    color = theme.textPrimary
                 )
                 Text(
                     text = "Long-press dock icons to reorder them",
                     style = MaterialTheme.typography.labelMedium,
-                    color = NexusTokens.TextSecondary
+                    color = theme.textSecondary
                 )
             }
-            Button(
-                onClick = onDone,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = NexusTokens.BackgroundAmoled
-                )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Done")
+                Button(
+                    onClick = onDone,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = theme.primary,
+                        contentColor = NexusTokens.onAccent(theme)
+                    )
+                ) {
+                    Text("Done", style = MaterialTheme.typography.labelLarge)
+                }
+                NexusCloseButton(onClick = onDone, contentDescription = "Close editor")
             }
         }
 
-        CompactSlider("Dock icon size", "${settings.dockIconSizeDp}dp", settings.dockIconSizeDp.toFloat(), 36f..58f) {
-            onUpdateDockStyle(null, it.roundToInt(), null, null, null, null)
-        }
-        CompactSlider("Dock spacing", "${settings.dockSpacingDp}dp", settings.dockSpacingDp.toFloat(), 4f..22f) {
-            onUpdateDockStyle(null, null, it.roundToInt(), null, null, null)
-        }
-        CompactSlider("Dock height", "${settings.dockHeightDp}dp", settings.dockHeightDp.toFloat(), 60f..96f) {
-            onUpdateDockStyle(null, null, null, it.roundToInt(), null, null)
-        }
-        CompactSlider("Dock radius", "${settings.dockCornerRadiusDp}dp", settings.dockCornerRadiusDp.toFloat(), 8f..36f) {
-            onUpdateDockStyle(null, null, null, null, it.roundToInt(), null)
-        }
-        CompactSlider("Dock opacity", "${(settings.dockOpacity * 100).roundToInt()}%", settings.dockOpacity, 0.35f..0.96f) {
-            onUpdateDockStyle(it, null, null, null, null, null)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(NexusTokens.innerCardFill(theme))
+                .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            CompactSlider("Dock icon size", "${settings.dockIconSizeDp}dp", settings.dockIconSizeDp.toFloat(), 36f..58f) {
+                onUpdateDockStyle(null, it.roundToInt(), null, null, null, null)
+            }
+            CompactSlider("Dock spacing", "${settings.dockSpacingDp}dp", settings.dockSpacingDp.toFloat(), 4f..22f) {
+                onUpdateDockStyle(null, null, it.roundToInt(), null, null, null)
+            }
+            CompactSlider("Dock height", "${settings.dockHeightDp}dp", settings.dockHeightDp.toFloat(), 60f..96f) {
+                onUpdateDockStyle(null, null, null, it.roundToInt(), null, null)
+            }
+            CompactSlider("Dock radius", "${settings.dockCornerRadiusDp}dp", settings.dockCornerRadiusDp.toFloat(), 8f..36f) {
+                onUpdateDockStyle(null, null, null, null, it.roundToInt(), null)
+            }
+            CompactSlider("Dock opacity", "${(settings.dockOpacity * 100).roundToInt()}%", settings.dockOpacity, 0.35f..0.96f) {
+                onUpdateDockStyle(it, null, null, null, null, null)
+            }
         }
 
         Row(
@@ -98,7 +118,7 @@ fun HomeEditSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Dock labels", style = MaterialTheme.typography.bodyMedium, color = NexusTokens.TextPrimary)
+            Text("Dock labels", style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
             Switch(
                 checked = settings.showDockLabels,
                 onCheckedChange = { onUpdateDockStyle(null, null, null, null, null, it) }
@@ -110,7 +130,7 @@ fun HomeEditSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Drawer 5 columns", style = MaterialTheme.typography.bodyMedium, color = NexusTokens.TextPrimary)
+            Text("Drawer 5 columns", style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
             Switch(
                 checked = settings.drawerColumns == 5,
                 onCheckedChange = { onUpdateDrawerLayout(if (it) 5 else 4, null, null) }
@@ -122,7 +142,7 @@ fun HomeEditSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Drawer labels", style = MaterialTheme.typography.bodyMedium, color = NexusTokens.TextPrimary)
+            Text("Drawer labels", style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
             Switch(
                 checked = settings.showDrawerLabels,
                 onCheckedChange = { onUpdateDrawerLayout(null, null, it) }
@@ -139,14 +159,21 @@ private fun CompactSlider(
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    val theme = LocalNexusThemeSpec.current
+    Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = NexusTokens.TextPrimary)
-            Text(valueText, style = MaterialTheme.typography.labelMedium, color = NexusTokens.TextSecondary)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = theme.textPrimary)
+            Text(valueText, style = MaterialTheme.typography.labelMedium, color = theme.textSecondary)
         }
-        Slider(value = value, onValueChange = onValueChange, valueRange = range)
+        NexusSlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            contentDescriptionLabel = "$label $valueText"
+        )
     }
 }

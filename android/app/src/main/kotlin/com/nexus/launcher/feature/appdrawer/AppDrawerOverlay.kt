@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +72,8 @@ import com.nexus.launcher.core.data.LaunchableApp
 import com.nexus.launcher.core.data.LauncherSettings
 import com.nexus.launcher.core.data.SmartSearchKind
 import com.nexus.launcher.core.data.SmartSearchResult
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusMonoStyle
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
@@ -135,10 +138,15 @@ fun AppDrawerOverlay(
         SearchMatcher.filterAndRank(sorted, searchQuery, settings.favoritePackages)
     }
 
-    val favoriteApps = remember(apps, settings.favoritePackages, settings.hiddenPackages) {
-        apps.filter {
+    val recentApps = remember(apps, settings.recentLaunchedPackages, settings.favoritePackages, settings.hiddenPackages) {
+        val byPkg = apps.associateBy { it.packageName }
+        val fromRecent = settings.recentLaunchedPackages
+            .filterNot { it in settings.hiddenPackages }
+            .mapNotNull { byPkg[it] }
+        val fallbackFavs = apps.filter {
             it.packageName in settings.favoritePackages && it.packageName !in settings.hiddenPackages
         }
+        (if (fromRecent.isNotEmpty()) fromRecent else fallbackFavs).take(4)
     }
 
     val suggestions = remember(apps, searchQuery, settings.recentSearches) {
@@ -147,19 +155,21 @@ fun AppDrawerOverlay(
 
     val motion = LocalNexusMotion.current
     val theme = LocalNexusThemeSpec.current
+    val borderColor = NexusTokens.borderColor(theme)
+    val innerFill = NexusTokens.innerCardFill(theme)
 
     AnimatedVisibility(
         visible = visible,
-        enter = MotionEngine.overlayEnter(motion.config, motion.systemScale),
-        exit = MotionEngine.overlayExit(motion.config, motion.systemScale),
+        enter = MotionEngine.drawerEnter(motion.config, motion.systemScale),
+        exit = MotionEngine.drawerExit(motion.config, motion.systemScale),
         modifier = modifier
     ) {
-        val backdropAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.90f else 0.96f
+        val backdropAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.93f else 0.97f
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.background.copy(alpha = backdropAlpha))
+                .background(NexusTokens.drawerBackground(theme, backdropAlpha))
         ) {
             Column(
                 modifier = Modifier
@@ -172,7 +182,7 @@ fun AppDrawerOverlay(
             ) {
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Header
+                // Header matching demo-drawer-open.png
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -182,60 +192,58 @@ fun AppDrawerOverlay(
                         Text(
                             text = if (showHiddenOnly) "Hidden Applications" else "Applications",
                             style = MaterialTheme.typography.titleLarge,
-                            color = NexusTokens.TextPrimary
+                            color = theme.textPrimary
                         )
                         Text(
-                            text = "${visibleApps.size} apps · ${settings.sortOrder.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                            text = "${visibleApps.size} of ${apps.size} installed",
                             style = MaterialTheme.typography.labelMedium,
-                            color = NexusTokens.TextSecondary
+                            color = theme.textSecondary
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         if (settings.hiddenPackages.isNotEmpty() || showHiddenOnly) {
-                            IconButton(onClick = onToggleShowHidden) {
+                            IconButton(onClick = onToggleShowHidden, modifier = Modifier.size(34.dp)) {
                                 Icon(
                                     imageVector = if (showHiddenOnly) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                                     contentDescription = if (showHiddenOnly) "Show drawer apps" else "View hidden apps",
-                                    tint = if (showHiddenOnly) MaterialTheme.colorScheme.primary else NexusTokens.TextSecondary
+                                    tint = if (showHiddenOnly) theme.primary else theme.textSecondary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
-                        IconButton(onClick = onClose) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close app drawer",
-                                tint = NexusTokens.TextPrimary
-                            )
-                        }
+                        NexusCloseButton(onClick = onClose, contentDescription = "Close app drawer")
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Floating Search Field (Vietnamese diacritic-insensitive)
-                val searchShape = RoundedCornerShape(20.dp)
+                val searchShape = RoundedCornerShape(16.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(searchShape)
-                        .background(NexusTokens.Surface.copy(alpha = 0.92f))
-                        .border(1.dp, NexusTokens.HairlineBorder, searchShape)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .background(innerFill)
+                        .border(1.dp, borderColor, searchShape)
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        tint = theme.textSecondary,
+                        modifier = Modifier.size(16.dp)
                     )
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = "Search apps, settings, shortcuts & opt-in contacts",
+                                text = "Search apps, packages, shortcuts...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = NexusTokens.TextSecondary,
+                                color = theme.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -244,8 +252,8 @@ fun AppDrawerOverlay(
                             value = searchQuery,
                             onValueChange = onSearchQueryChange,
                             singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = NexusTokens.TextPrimary),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = theme.textPrimary),
+                            cursorBrush = SolidColor(theme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(
                                 onSearch = {
@@ -260,44 +268,51 @@ fun AppDrawerOverlay(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Clear search",
-                            tint = NexusTokens.TextSecondary,
+                            tint = theme.textSecondary,
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(17.dp)
                                 .clickable { onSearchQueryChange("") }
+                        )
+                    } else {
+                        Text(
+                            text = "/",
+                            style = NexusMonoStyle,
+                            color = theme.textSecondary.copy(alpha = 0.65f)
                         )
                     }
                 }
 
                 // Suggestions & Recent Searches
                 if (suggestions.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         items(suggestions) { label ->
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(NexusTokens.ElevatedSurface)
+                                    .clip(RoundedCornerShape(NexusTokens.ChipCornerRadius))
+                                    .background(innerFill)
+                                    .border(1.dp, borderColor, RoundedCornerShape(NexusTokens.ChipCornerRadius))
                                     .clickable {
                                         onSearchQueryChange(label)
                                         onSubmitSearch(label)
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.History,
                                     contentDescription = null,
-                                    tint = NexusTokens.TextSecondary,
-                                    modifier = Modifier.size(12.dp)
+                                    tint = theme.textSecondary,
+                                    modifier = Modifier.size(11.dp)
                                 )
                                 Text(
                                     text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = NexusTokens.TextPrimary
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = theme.textPrimary
                                 )
                             }
                         }
@@ -306,8 +321,8 @@ fun AppDrawerOverlay(
                                 TextButton(onClick = onClearSearchHistory) {
                                     Text(
                                         text = "Clear",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = theme.primary
                                     )
                                 }
                             }
@@ -325,14 +340,14 @@ fun AppDrawerOverlay(
                     }.take(4)
                 }
                 if (nonAppResults.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(nonAppResults, key = { it.id }) { res ->
                             Column(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(NexusTokens.Surface.copy(alpha = 0.92f))
-                                    .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(14.dp))
+                                    .background(NexusTokens.glassSurface(theme, 0.85f))
+                                    .border(1.dp, borderColor, RoundedCornerShape(14.dp))
                                     .clickable { onSmartResultClick(res) }
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
                             ) {
@@ -344,8 +359,8 @@ fun AppDrawerOverlay(
                                 )
                                 Text(
                                     text = res.subtitle,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = NexusTokens.TextSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = theme.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -356,27 +371,33 @@ fun AppDrawerOverlay(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Categories + Sort Controls
+                // Compact Category Tabs + Sort Toggle matching demo-drawer-open.png
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     items(AppCategory.entries) { category ->
                         val active = category == selectedCategory
+                        val tabShape = RoundedCornerShape(NexusTokens.ChipCornerRadius)
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(tabShape)
                                 .background(
-                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                    else NexusTokens.Surface
+                                    if (active) NexusTokens.activeTileFill(theme)
+                                    else innerFill
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (active) NexusTokens.activeTileBorder(theme) else borderColor,
+                                    shape = tabShape
                                 )
                                 .clickable { onCategoryChange(category) }
-                                .padding(horizontal = 11.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = category.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (active) MaterialTheme.colorScheme.primary else NexusTokens.TextSecondary
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) theme.primary else theme.textSecondary
                             )
                         }
                     }
@@ -386,43 +407,54 @@ fun AppDrawerOverlay(
                             DrawerSortOrder.RECENT -> DrawerSortOrder.CATEGORY
                             DrawerSortOrder.CATEGORY -> DrawerSortOrder.ALPHA
                         }
+                        val sortShape = RoundedCornerShape(NexusTokens.ChipCornerRadius)
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(10.dp))
+                                .clip(sortShape)
+                                .border(1.dp, borderColor, sortShape)
                                 .clickable { onSortChange(nextSort) }
-                                .padding(horizontal = 11.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = "Sort: ${settings.sortOrder.name.lowercase().replaceFirstChar { it.uppercase() }}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = NexusTokens.TextPrimary
+                                style = MaterialTheme.typography.labelMedium,
+                                color = theme.textPrimary
                             )
                         }
                     }
                 }
 
-                // Favorites Row
-                if (favoriteApps.isNotEmpty() && searchQuery.isEmpty() && selectedCategory == AppCategory.ALL && !showHiddenOnly) {
+                // Recent 4-column strip separated by hairline divider matching demo-drawer-open.png
+                if (recentApps.isNotEmpty() && searchQuery.isEmpty() && selectedCategory == AppCategory.ALL && !showHiddenOnly) {
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Favorites",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = NexusTokens.TextSecondary
+                        text = if (settings.recentLaunchedPackages.isNotEmpty()) "Recent" else "Favorites",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = theme.textSecondary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(favoriteApps, key = { "fav_${it.packageName}" }) { app ->
-                            DrawerAppItem(
-                                app = app,
-                                iconSizeDp = settings.drawerIconSizeDp,
-                                showLabel = settings.showDrawerLabels,
-                                onLoadIcon = onLoadIcon,
-                                onClick = { onLaunchApp(app) },
-                                onLongClick = { contextApp = app }
-                            )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        recentApps.forEach { app ->
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                DrawerAppItem(
+                                    app = app,
+                                    iconSizeDp = settings.drawerIconSizeDp,
+                                    showLabel = settings.showDrawerLabels,
+                                    onLoadIcon = onLoadIcon,
+                                    onClick = { onLaunchApp(app) },
+                                    onLongClick = { contextApp = app }
+                                )
+                            }
+                        }
+                        repeat((4 - recentApps.size).coerceAtLeast(0)) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(thickness = 1.dp, color = borderColor)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -442,7 +474,7 @@ fun AppDrawerOverlay(
                             Text(
                                 text = if (showHiddenOnly) "No hidden applications" else "No matching applications",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = NexusTokens.TextPrimary
+                                color = theme.textPrimary
                             )
                             Text(
                                 text = if (showHiddenOnly) {
@@ -451,7 +483,7 @@ fun AppDrawerOverlay(
                                     "Try another name or reset your search filter."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = NexusTokens.TextSecondary,
+                                color = theme.textSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -490,7 +522,7 @@ fun AppDrawerOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(NexusTokens.BackgroundAmoled.copy(alpha = 0.62f))
+                        .background(NexusTokens.scrimColor(theme))
                         .clickable { contextApp = null },
                     contentAlignment = Alignment.BottomCenter
                 ) {
@@ -500,25 +532,25 @@ fun AppDrawerOverlay(
                             .navigationBarsPadding()
                             .padding(16.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(NexusTokens.Surface)
-                            .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(24.dp))
+                            .background(NexusTokens.panelBackground(theme, 0.96f))
+                            .border(1.dp, borderColor, RoundedCornerShape(24.dp))
                             .clickable(enabled = false) {}
                             .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = target.label,
                             style = MaterialTheme.typography.titleMedium,
-                            color = NexusTokens.TextPrimary
+                            color = theme.textPrimary
                         )
                         Text(
                             text = "${target.category.label} · ${target.packageName}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = NexusTokens.TextSecondary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = theme.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         ContextActionRow(
                             icon = if (isFav) Icons.Rounded.Star else Icons.Rounded.StarOutline,
@@ -569,6 +601,7 @@ private fun DrawerAppItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     var icon by remember(app.packageName) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(app.packageName) {
         icon = onLoadIcon(app.packageName)
@@ -589,8 +622,8 @@ private fun DrawerAppItem(
             modifier = Modifier
                 .size(iconSizeDp.dp)
                 .clip(shape)
-                .background(NexusTokens.ElevatedSurface)
-                .border(1.dp, NexusTokens.HairlineBorder, shape),
+                .background(NexusTokens.innerCardFill(theme))
+                .border(1.dp, NexusTokens.borderColor(theme), shape),
             contentAlignment = Alignment.Center
         ) {
             val loadedIcon = icon
@@ -605,7 +638,7 @@ private fun DrawerAppItem(
                 Text(
                     text = app.label.take(1).uppercase(),
                     style = MaterialTheme.typography.titleMedium,
-                    color = NexusTokens.TextPrimary
+                    color = theme.textPrimary
                 )
             }
         }
@@ -613,8 +646,8 @@ private fun DrawerAppItem(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = app.label,
-                style = MaterialTheme.typography.labelLarge,
-                color = NexusTokens.TextPrimary,
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -629,13 +662,15 @@ private fun ContextActionRow(
     label: String,
     onClick: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(NexusTokens.ElevatedSurface)
+            .background(NexusTokens.innerCardFill(theme))
+            .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -643,20 +678,20 @@ private fun ContextActionRow(
             modifier = Modifier
                 .size(28.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                .background(NexusTokens.activeTileFill(theme)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = theme.primary,
                 modifier = Modifier.size(16.dp)
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = NexusTokens.TextPrimary
+            color = theme.textPrimary
         )
     }
 }

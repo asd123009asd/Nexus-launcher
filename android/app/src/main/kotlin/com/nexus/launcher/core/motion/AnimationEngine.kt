@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -36,7 +37,7 @@ enum class TransitionType(val label: String) {
 @Immutable
 data class MotionConfig(
     val preset: AnimationPreset = AnimationPreset.SMOOTH,
-    val durationMs: Int = 260,
+    val durationMs: Int = 240,
     val stiffness: Float = Spring.StiffnessMediumLow,
     val dampingRatio: Float = 0.78f,
     val intensity: Float = 1.0f, // 0.0f..1.4f
@@ -54,7 +55,7 @@ data class MotionConfig(
         )
         AnimationPreset.SMOOTH -> copy(
             preset = next,
-            durationMs = 260,
+            durationMs = 240,
             stiffness = Spring.StiffnessMediumLow,
             dampingRatio = 0.78f,
             intensity = 1.0f,
@@ -80,6 +81,9 @@ data class MotionConfig(
 }
 
 object MotionEngine {
+    /** Exact expo-out easing curve from original demo CSS: `cubic-bezier(0.16, 1, 0.3, 1)`. */
+    val DemoEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
     /** Reads Android's accessibility animator duration scale (0f = reduced/disabled motion). */
     fun readSystemAnimatorScale(context: Context): Float = runCatching {
         Settings.Global.getFloat(
@@ -99,7 +103,7 @@ object MotionEngine {
         val dur = effectiveDurationMs(config, systemScale)
         if (dur == 0 || config.preset == AnimationPreset.PERFORMANCE) return snap()
         return if (config.preset == AnimationPreset.MINIMAL) {
-            tween(durationMillis = dur)
+            tween(durationMillis = dur, easing = DemoEasing)
         } else {
             spring(
                 dampingRatio = config.dampingRatio.coerceIn(0.45f, 1.0f),
@@ -108,23 +112,24 @@ object MotionEngine {
         }
     }
 
+    /** Matches demo `.anim-enter` (fade + slight rise + subtle scale, 240ms expo-out). */
     fun overlayEnter(config: MotionConfig, systemScale: Float): EnterTransition {
         val dur = effectiveDurationMs(config, systemScale)
         if (dur == 0) return fadeIn(tween(0))
         return when (config.transitionType) {
-            TransitionType.SLIDE_FADE -> fadeIn(tween(dur)) + slideInVertically(
-                animationSpec = tween(dur),
-                initialOffsetY = { (it * 0.18f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
+            TransitionType.SLIDE_FADE -> fadeIn(tween(dur, easing = DemoEasing)) + slideInVertically(
+                animationSpec = tween(dur, easing = DemoEasing),
+                initialOffsetY = { (it * 0.08f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
             )
-            TransitionType.SCALE_FADE -> fadeIn(tween(dur)) + scaleIn(
+            TransitionType.SCALE_FADE -> fadeIn(tween(dur, easing = DemoEasing)) + scaleIn(
                 animationSpec = spring(
                     dampingRatio = config.dampingRatio.coerceIn(0.5f, 1f),
                     stiffness = config.stiffness.coerceIn(150f, 1500f)
                 ),
-                initialScale = (1f - 0.10f * config.intensity.coerceIn(0.1f, 1.4f)).coerceIn(0.82f, 0.99f)
+                initialScale = (1f - 0.05f * config.intensity.coerceIn(0.1f, 1.4f)).coerceIn(0.90f, 0.99f)
             )
-            TransitionType.CROSSFADE -> fadeIn(tween(dur))
-            TransitionType.SNAPPY -> fadeIn(tween(dur.coerceAtMost(120)))
+            TransitionType.CROSSFADE -> fadeIn(tween(dur, easing = DemoEasing))
+            TransitionType.SNAPPY -> fadeIn(tween(dur.coerceAtMost(120), easing = DemoEasing))
         }
     }
 
@@ -132,17 +137,55 @@ object MotionEngine {
         val dur = effectiveDurationMs(config, systemScale)
         if (dur == 0) return fadeOut(tween(0))
         return when (config.transitionType) {
-            TransitionType.SLIDE_FADE -> fadeOut(tween(dur)) + slideOutVertically(
-                animationSpec = tween(dur),
-                targetOffsetY = { (it * 0.14f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
+            TransitionType.SLIDE_FADE -> fadeOut(tween(dur, easing = DemoEasing)) + slideOutVertically(
+                animationSpec = tween(dur, easing = DemoEasing),
+                targetOffsetY = { (it * 0.06f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
             )
-            TransitionType.SCALE_FADE -> fadeOut(tween(dur)) + scaleOut(
-                animationSpec = tween(dur),
-                targetScale = (1f - 0.08f * config.intensity.coerceIn(0.1f, 1.4f)).coerceIn(0.85f, 0.99f)
+            TransitionType.SCALE_FADE -> fadeOut(tween(dur, easing = DemoEasing)) + scaleOut(
+                animationSpec = tween(dur, easing = DemoEasing),
+                targetScale = (1f - 0.04f * config.intensity.coerceIn(0.1f, 1.4f)).coerceIn(0.92f, 0.99f)
             )
-            TransitionType.CROSSFADE -> fadeOut(tween(dur))
-            TransitionType.SNAPPY -> fadeOut(tween(dur.coerceAtMost(100)))
+            TransitionType.CROSSFADE -> fadeOut(tween(dur, easing = DemoEasing))
+            TransitionType.SNAPPY -> fadeOut(tween(dur.coerceAtMost(100), easing = DemoEasing))
         }
+    }
+
+    /** Matches demo `.anim-panel` (top-anchored Control Center / Notifications slide down, 220ms expo-out). */
+    fun panelEnter(config: MotionConfig, systemScale: Float): EnterTransition {
+        val dur = (effectiveDurationMs(config, systemScale) * 0.92f).roundToInt().coerceIn(0, 420)
+        if (dur == 0) return fadeIn(tween(0))
+        return fadeIn(tween(dur, easing = DemoEasing)) + slideInVertically(
+            animationSpec = tween(dur, easing = DemoEasing),
+            initialOffsetY = { (-it * 0.08f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
+        )
+    }
+
+    fun panelExit(config: MotionConfig, systemScale: Float): ExitTransition {
+        val dur = (effectiveDurationMs(config, systemScale) * 0.85f).roundToInt().coerceIn(0, 360)
+        if (dur == 0) return fadeOut(tween(0))
+        return fadeOut(tween(dur, easing = DemoEasing)) + slideOutVertically(
+            animationSpec = tween(dur, easing = DemoEasing),
+            targetOffsetY = { (-it * 0.06f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
+        )
+    }
+
+    /** Matches demo `.anim-drawer` (bottom slide up, 260ms expo-out). */
+    fun drawerEnter(config: MotionConfig, systemScale: Float): EnterTransition {
+        val dur = (effectiveDurationMs(config, systemScale) * 1.08f).roundToInt().coerceIn(0, 480)
+        if (dur == 0) return fadeIn(tween(0))
+        return fadeIn(tween(dur, easing = DemoEasing)) + slideInVertically(
+            animationSpec = tween(dur, easing = DemoEasing),
+            initialOffsetY = { (it * 0.14f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
+        )
+    }
+
+    fun drawerExit(config: MotionConfig, systemScale: Float): ExitTransition {
+        val dur = (effectiveDurationMs(config, systemScale) * 0.92f).roundToInt().coerceIn(0, 400)
+        if (dur == 0) return fadeOut(tween(0))
+        return fadeOut(tween(dur, easing = DemoEasing)) + slideOutVertically(
+            animationSpec = tween(dur, easing = DemoEasing),
+            targetOffsetY = { (it * 0.12f * config.intensity.coerceIn(0.1f, 1.4f)).roundToInt() }
+        )
     }
 }
 

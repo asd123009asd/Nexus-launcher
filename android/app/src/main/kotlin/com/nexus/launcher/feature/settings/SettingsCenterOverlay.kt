@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +65,8 @@ import com.nexus.launcher.core.data.LaunchableApp
 import com.nexus.launcher.core.data.Phase4Settings
 import com.nexus.launcher.core.data.Phase5Settings
 import com.nexus.launcher.core.data.PrivacyControlsConfig
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.design.ResolvedAppearance
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionConfig
@@ -179,7 +180,7 @@ fun SettingsCenterOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.background.copy(alpha = 0.98f))
+                .background(NexusTokens.drawerBackground(theme, 0.97f))
         ) {
             Column(
                 modifier = Modifier
@@ -196,7 +197,7 @@ fun SettingsCenterOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Settings Center",
                             style = MaterialTheme.typography.titleLarge,
@@ -204,13 +205,14 @@ fun SettingsCenterOverlay(
                         )
                         Text(
                             text = "Theme Engine · Layout · Motion · Backup",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = theme.textSecondary
                         )
                     }
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close settings", tint = theme.textPrimary)
-                    }
+                    NexusCloseButton(
+                        onClick = onClose,
+                        contentDescription = "Close settings"
+                    )
                 }
 
                 // Settings Search Field
@@ -218,13 +220,13 @@ fun SettingsCenterOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(theme.surface)
-                        .border(1.dp, theme.border, RoundedCornerShape(16.dp))
+                        .background(NexusTokens.innerCardFill(theme))
+                        .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(16.dp))
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Rounded.Search, contentDescription = null, tint = theme.primary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(16.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
                             Text(
@@ -255,17 +257,26 @@ fun SettingsCenterOverlay(
                 // Category Navigation Strip
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     matchingCategories.forEach { cat ->
                         val active = cat == activeCategory
+                        val chipShape = RoundedCornerShape(NexusTokens.ChipCornerRadius)
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (active) theme.primary.copy(alpha = 0.22f) else theme.surface)
-                                .border(1.dp, if (active) theme.primary.copy(alpha = 0.55f) else theme.border, RoundedCornerShape(12.dp))
+                                .clip(chipShape)
+                                .background(
+                                    if (active) NexusTokens.activeTileFill(theme)
+                                    else NexusTokens.innerCardFill(theme)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (active) NexusTokens.activeTileBorder(theme)
+                                    else NexusTokens.borderColor(theme),
+                                    shape = chipShape
+                                )
                                 .clickable { selectedCategory = cat }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -273,12 +284,12 @@ fun SettingsCenterOverlay(
                                 imageVector = cat.icon,
                                 contentDescription = null,
                                 tint = if (active) theme.primary else theme.textSecondary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = cat.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (active) theme.primary else theme.textPrimary
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) theme.primary else theme.textSecondary
                             )
                         }
                     }

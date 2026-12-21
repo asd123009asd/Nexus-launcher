@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +52,9 @@ import com.nexus.launcher.core.data.LauncherWidgetConfig
 import com.nexus.launcher.core.data.MediaPlaybackState
 import com.nexus.launcher.core.data.UpcomingCalendarEvent
 import com.nexus.launcher.core.data.WeatherUiState
+import com.nexus.launcher.core.design.NexusProgressBar
 import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -68,6 +69,7 @@ fun DigitalClockWidgetContent(
     now: LocalDateTime,
     config: LauncherWidgetConfig
 ) {
+    val theme = LocalNexusThemeSpec.current
     val pattern = if (config.use24Hour) "HH:mm" else "h:mm"
     val timeText = remember(now, pattern) { now.format(DateTimeFormatter.ofPattern(pattern)) }
     val period = remember(now, config.use24Hour) {
@@ -81,18 +83,18 @@ fun DigitalClockWidgetContent(
     ) {
         Row(
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 text = timeText,
-                style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp, lineHeight = 46.sp),
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.displayMedium,
+                color = theme.textPrimary
             )
             if (period.isNotEmpty()) {
                 Text(
                     text = period,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = theme.textSecondary,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
             }
@@ -102,7 +104,7 @@ fun DigitalClockWidgetContent(
             Text(
                 text = dateText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = theme.textSecondary
             )
         }
     }
@@ -113,16 +115,17 @@ fun AnalogClockWidgetContent(
     now: LocalDateTime,
     config: LauncherWidgetConfig
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val theme = LocalNexusThemeSpec.current
+    val primary = theme.primary
+    val onSurface = theme.textPrimary
+    val muted = theme.textSecondary
 
     Row(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Canvas(modifier = Modifier.size(104.dp)) {
+        Canvas(modifier = Modifier.size(100.dp)) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
 
@@ -130,14 +133,14 @@ fun AnalogClockWidgetContent(
                 color = muted.copy(alpha = 0.25f),
                 radius = radius - 2f,
                 center = center,
-                style = Stroke(width = 2.5f)
+                style = Stroke(width = 2.2f)
             )
             for (i in 0 until 12) {
                 val angle = (i * 30.0 - 90.0) * (PI / 180.0)
                 val inner = radius - if (i % 3 == 0) 14f else 9f
                 val outer = radius - 5f
                 drawLine(
-                    color = if (i % 3 == 0) onSurface else muted.copy(alpha = 0.55f),
+                    color = if (i % 3 == 0) onSurface else muted.copy(alpha = 0.50f),
                     start = Offset(
                         center.x + (inner * cos(angle)).toFloat(),
                         center.y + (inner * sin(angle)).toFloat()
@@ -146,7 +149,7 @@ fun AnalogClockWidgetContent(
                         center.x + (outer * cos(angle)).toFloat(),
                         center.y + (outer * sin(angle)).toFloat()
                     ),
-                    strokeWidth = if (i % 3 == 0) 3f else 1.8f,
+                    strokeWidth = if (i % 3 == 0) 2.8f else 1.6f,
                     cap = StrokeCap.Round
                 )
             }
@@ -161,7 +164,7 @@ fun AnalogClockWidgetContent(
                     center.x + (radius * 0.48f * cos(hourAngle)).toFloat(),
                     center.y + (radius * 0.48f * sin(hourAngle)).toFloat()
                 ),
-                strokeWidth = 5f,
+                strokeWidth = 4.6f,
                 cap = StrokeCap.Round
             )
             drawLine(
@@ -171,13 +174,13 @@ fun AnalogClockWidgetContent(
                     center.x + (radius * 0.72f * cos(minuteAngle)).toFloat(),
                     center.y + (radius * 0.72f * sin(minuteAngle)).toFloat()
                 ),
-                strokeWidth = 3.5f,
+                strokeWidth = 3.2f,
                 cap = StrokeCap.Round
             )
-            drawCircle(color = primary, radius = 4.5f, center = center)
+            drawCircle(color = primary, radius = 4.2f, center = center)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = now.format(DateTimeFormatter.ofPattern("EEEE")),
                 style = MaterialTheme.typography.titleMedium,
@@ -206,6 +209,7 @@ fun CalendarWidgetContent(
     upcomingEvents: List<UpcomingCalendarEvent>,
     onRequestCalendarPermission: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     val month = remember(today) { YearMonth.from(today) }
     val firstDayOffset = remember(month) { month.atDay(1).dayOfWeek.value - 1 } // Mon = 0
     val daysInMonth = month.lengthOfMonth()
@@ -223,13 +227,13 @@ fun CalendarWidgetContent(
             Text(
                 text = month.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = theme.textPrimary
             )
             if (!hasCalendarPermission) {
                 Text(
                     text = "Allow events",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = theme.primary,
                     modifier = Modifier.clickable(onClick = onRequestCalendarPermission)
                 )
             }
@@ -240,8 +244,8 @@ fun CalendarWidgetContent(
                 weekHeaders.forEach { d ->
                     Text(
                         text = d,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = theme.textSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
                     )
@@ -259,19 +263,17 @@ fun CalendarWidgetContent(
                                 .weight(1f)
                                 .height(20.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent
-                                ),
+                                .background(if (isToday) theme.primary else Color.Transparent),
                             contentAlignment = Alignment.Center
                         ) {
                             if (valid) {
                                 Text(
                                     text = "$dayNum",
-                                    style = MaterialTheme.typography.labelMedium.copy(
+                                    style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                                         fontSize = 11.sp
                                     ),
-                                    color = if (isToday) NexusTokens.BackgroundAmoled else MaterialTheme.colorScheme.onSurface
+                                    color = if (isToday) NexusTokens.onAccent(theme) else theme.textPrimary
                                 )
                             }
                         }
@@ -287,16 +289,16 @@ fun CalendarWidgetContent(
                     if (next.allDay) "All day"
                     else next.start.format(DateTimeFormatter.ofPattern("EEE HH:mm"))
                 }",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         } else if (hasCalendarPermission) {
             Text(
                 text = "No upcoming events in the next 7 days",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -310,6 +312,7 @@ fun WeatherWidgetContent(
     onConfigureLocation: () -> Unit,
     onRefresh: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
     when (weatherState) {
         WeatherUiState.Unconfigured -> {
             Column(
@@ -322,18 +325,18 @@ fun WeatherWidgetContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = theme.primary, modifier = Modifier.size(18.dp))
                     Text(
                         text = "Weather unavailable",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = theme.textPrimary
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Tap to configure coordinates for live Open-Meteo forecasts. No placeholder data is shown.",
+                    text = "Tap to configure coordinates for live Open-Meteo forecasts.",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = theme.textSecondary
                 )
             }
         }
@@ -342,9 +345,9 @@ fun WeatherWidgetContent(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("Loading live weather...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text("Loading live weather...", style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
                 Spacer(modifier = Modifier.height(8.dp))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                NexusProgressBar(progress = 0.45f)
             }
         }
         is WeatherUiState.Error -> {
@@ -360,16 +363,16 @@ fun WeatherWidgetContent(
                     Text(
                         text = "Weather offline",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = theme.textPrimary
                     )
                     IconButton(onClick = onRefresh, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Retry weather", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Retry weather", tint = theme.primary, modifier = Modifier.size(16.dp))
                     }
                 }
                 Text(
                     text = weatherState.message,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = theme.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -390,18 +393,18 @@ fun WeatherWidgetContent(
                         Text(
                             text = snap.locationLabel,
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = theme.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${snap.temperatureC.toInt()}° · ${snap.conditionLabel}",
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = theme.textPrimary
                         )
                     }
                     IconButton(onClick = onRefresh, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh weather", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh weather", tint = theme.primary, modifier = Modifier.size(16.dp))
                     }
                 }
                 Row(
@@ -410,13 +413,13 @@ fun WeatherWidgetContent(
                 ) {
                     Text(
                         text = "Feels ${snap.apparentTempC.toInt()}° · ${snap.humidityPercent}% RH",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.labelSmall,
+                        color = theme.textSecondary
                     )
                     Text(
                         text = "Wind ${snap.windKmh.toInt()} km/h",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelSmall,
+                        color = theme.primary
                     )
                 }
             }
@@ -426,6 +429,7 @@ fun WeatherWidgetContent(
 
 @Composable
 fun BatteryWidgetContent(status: DeviceStatus) {
+    val theme = LocalNexusThemeSpec.current
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
@@ -436,39 +440,32 @@ fun BatteryWidgetContent(status: DeviceStatus) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Battery",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = if (status.isCharging) "Charging" else "On battery",
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.textSecondary
             )
             Icon(
                 imageVector = if (status.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryFull,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
+                tint = theme.primary,
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(
             text = "${status.batteryPercent}%",
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = theme.textPrimary
         )
-        Text(
-            text = buildString {
-                append(if (status.isCharging) "Charging" else "Battery")
-                status.batteryTempCelsius?.let {
-                    append(String.format(Locale.US, " · %.1f°C", it))
-                }
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        NexusProgressBar(
+            progress = (status.batteryPercent / 100f).coerceIn(0f, 1f),
+            height = 5.dp
         )
     }
 }
 
 @Composable
 fun SystemMonitorWidgetContent(status: DeviceStatus) {
+    val theme = LocalNexusThemeSpec.current
     val usedRamRatio = if (status.availableRamMb != null && status.totalRamMb != null && status.totalRamMb > 0L) {
         ((status.totalRamMb - status.availableRamMb).toFloat() / status.totalRamMb.toFloat()).coerceIn(0f, 1f)
     } else null
@@ -481,32 +478,26 @@ fun SystemMonitorWidgetContent(status: DeviceStatus) {
     ) {
         Text(
             text = "System",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelSmall,
+            color = theme.textSecondary
         )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 text = status.availableRamMb?.let { String.format(Locale.US, "%.1f GB RAM free", it / 1024f) }
                     ?: "RAM unavailable",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = theme.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (usedRamRatio != null) {
-                LinearProgressIndicator(
-                    progress = { usedRamRatio },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(CircleShape)
-                )
+                NexusProgressBar(progress = usedRamRatio, height = 5.dp)
             }
         }
         Text(
             text = "$storageFree · ${status.cpuAbi}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            color = theme.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -521,6 +512,8 @@ fun MusicWidgetContent(
     onTogglePlayPause: () -> Unit,
     onNext: () -> Unit
 ) {
+    val theme = LocalNexusThemeSpec.current
+
     if (!media.hasPermission) {
         Column(
             modifier = Modifier
@@ -532,18 +525,18 @@ fun MusicWidgetContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = theme.primary, modifier = Modifier.size(18.dp))
                 Text(
                     text = "Enable Media Access",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = theme.textPrimary
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Tap to allow Notification Listener access so active tracks and controls appear here.",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = theme.textSecondary
             )
         }
         return
@@ -557,75 +550,108 @@ fun MusicWidgetContent(
             Text(
                 text = "Nothing playing",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = theme.textPrimary
             )
             Text(
                 text = "Start playback in your music app to display live controls.",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = theme.textSecondary
             )
         }
         return
     }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(NexusTokens.ElevatedSurface)
-                .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val art = media.albumArt
-            if (art != null) {
-                Image(
-                    bitmap = art.asImageBitmap(),
-                    contentDescription = media.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NexusTokens.innerCardFill(theme))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                val art = media.albumArt
+                if (art != null) {
+                    Image(
+                        bitmap = art.asImageBitmap(),
+                        contentDescription = media.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = theme.primary, modifier = Modifier.size(20.dp))
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = media.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = theme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            } else {
-                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = media.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = media.artist,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = MaterialTheme.colorScheme.onSurface)
-            }
-            IconButton(onClick = onTogglePlayPause, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (media.isPlaying) "Pause" else "Play",
-                    tint = MaterialTheme.colorScheme.primary
+                Text(
+                    text = media.artist,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = theme.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = MaterialTheme.colorScheme.onSurface)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onPrevious, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = theme.textSecondary, modifier = Modifier.size(18.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(theme.primary)
+                        .clickable(onClick = onTogglePlayPause),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (media.isPlaying) "Pause" else "Play",
+                        tint = NexusTokens.onAccent(theme),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(onClick = onNext, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = theme.textSecondary, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        if (media.durationMs > 0L) {
+            val progress = (media.positionMs.toFloat() / media.durationMs.toFloat()).coerceIn(0f, 1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(formatWidgetMs(media.positionMs), style = MaterialTheme.typography.labelSmall, color = theme.textSecondary)
+                NexusProgressBar(progress = progress, height = 4.dp, modifier = Modifier.weight(1f))
+                Text(formatWidgetMs(media.durationMs), style = MaterialTheme.typography.labelSmall, color = theme.textSecondary)
             }
         }
     }
+}
+
+private fun formatWidgetMs(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    return String.format(Locale.US, "%d:%02d", totalSec / 60L, totalSec % 60L)
 }

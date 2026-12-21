@@ -49,34 +49,36 @@ data class SavedCustomTheme(
 )
 
 object ThemePresets {
+    // Matches demo AMOLED root & Obsidian Ridges default accent (#82B8E0)
     val AmoledBlack = NexusThemeSpec(
         id = "amoled_black",
         name = "AMOLED Black",
         isDark = true,
         primaryArgb = 0xFF82B8E0,
         secondaryArgb = 0xFF8E9BFF,
-        accentArgb = 0xFF7AD3C8,
+        accentArgb = 0xFF82B8E0,
         backgroundArgb = 0xFF050507,
         surfaceArgb = 0xFF101116,
         elevatedSurfaceArgb = 0xFF191B23,
         textPrimaryArgb = 0xFFF5F5FA,
         textSecondaryArgb = 0xFFA3A5B3,
-        borderArgb = 0x1AFFFFFF
+        borderArgb = 0x1AF5F5FA
     )
 
+    // Matches demo .theme-dark tokens (#0B0D12 / #141720 / #1E222E)
     val DeepDark = NexusThemeSpec(
         id = "deep_dark",
         name = "Deep Dark",
         isDark = true,
-        primaryArgb = 0xFF7EA9F2,
-        secondaryArgb = 0xFF9C8FF0,
-        accentArgb = 0xFF6EC6D6,
-        backgroundArgb = 0xFF0C0F14,
-        surfaceArgb = 0xFF151A22,
-        elevatedSurfaceArgb = 0xFF1E2530,
-        textPrimaryArgb = 0xFFEEF2F8,
-        textSecondaryArgb = 0xFF9AA5B8,
-        borderArgb = 0x1FE0E8FF
+        primaryArgb = 0xFF82B8E0,
+        secondaryArgb = 0xFF8E9BFF,
+        accentArgb = 0xFF82B8E0,
+        backgroundArgb = 0xFF0B0D12,
+        surfaceArgb = 0xFF141720,
+        elevatedSurfaceArgb = 0xFF1E222E,
+        textPrimaryArgb = 0xFFF5F5FA,
+        textSecondaryArgb = 0xFFA3A5B3,
+        borderArgb = 0x1AF5F5FA
     )
 
     val MaterialDark = NexusThemeSpec(
@@ -91,22 +93,23 @@ object ThemePresets {
         elevatedSurfaceArgb = 0xFF282832,
         textPrimaryArgb = 0xFFE6E6EF,
         textSecondaryArgb = 0xFFB0B2C0,
-        borderArgb = 0x22FFFFFF
+        borderArgb = 0x1FFFFFFF
     )
 
+    // Matches demo light theme tokens (#F3F4F8 / #FFFFFF / #EAECEF)
     val MaterialLight = NexusThemeSpec(
         id = "material_light",
         name = "Material Light",
         isDark = false,
-        primaryArgb = 0xFF2563EB,
+        primaryArgb = 0xFF2B6CB0,
         secondaryArgb = 0xFF5B67F1,
-        accentArgb = 0xFF0F766E,
-        backgroundArgb = 0xFFF3F5F9,
+        accentArgb = 0xFF2B6CB0,
+        backgroundArgb = 0xFFF3F4F8,
         surfaceArgb = 0xFFFFFFFF,
-        elevatedSurfaceArgb = 0xFFE9EDF5,
+        elevatedSurfaceArgb = 0xFFEAECEF,
         textPrimaryArgb = 0xFF11131A,
         textSecondaryArgb = 0xFF5C6170,
-        borderArgb = 0x1A11131A
+        borderArgb = 0x1811131A
     )
 
     val NordNight = NexusThemeSpec(

@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nexus.launcher.core.data.DockAdvancedConfig
 import com.nexus.launcher.core.data.DockBackgroundStyle
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
@@ -76,14 +78,14 @@ fun FloatingDock(
     val bgStyle = advanced?.backgroundStyle ?: DockBackgroundStyle.GLASS
     val borderEnabled = advanced?.borderEnabled ?: true
     val borderWidth = if (borderEnabled) (advanced?.borderThicknessDp ?: 1f).dp else 0.dp
-    val shadowDp = ((advanced?.shadowIntensity ?: 0.35f) * 12f).dp
+    val shadowDp = ((advanced?.shadowIntensity ?: 0.35f) * 18f).dp
     val bounceEnabled = advanced?.bounceAnimation ?: true
 
-    val bgAlpha = when (bgStyle) {
-        DockBackgroundStyle.MINIMAL -> 0f
-        DockBackgroundStyle.OUTLINE -> (resolvedOpacity * 0.35f).coerceIn(0f, 0.5f)
-        DockBackgroundStyle.GLASS -> resolvedOpacity.coerceIn(0.18f, 0.96f)
-        DockBackgroundStyle.SOLID -> (resolvedOpacity + 0.14f).coerceIn(0.55f, 0.99f)
+    val bgColor = when (bgStyle) {
+        DockBackgroundStyle.MINIMAL -> theme.surface.copy(alpha = 0f)
+        DockBackgroundStyle.OUTLINE -> theme.surface.copy(alpha = (resolvedOpacity * 0.28f).coerceIn(0f, 0.45f))
+        DockBackgroundStyle.GLASS -> NexusTokens.dockSurface(theme, resolvedOpacity)
+        DockBackgroundStyle.SOLID -> theme.surface.copy(alpha = (resolvedOpacity + 0.18f).coerceIn(0.68f, 0.99f))
     }
 
     val shape = RoundedCornerShape(resolvedRadius.dp)
@@ -94,12 +96,13 @@ fun FloatingDock(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .widthIn(max = 440.dp)
             .heightIn(min = resolvedHeight.dp)
-            .shadow(shadowDp, shape)
+            .shadow(shadowDp, shape, ambientColor = theme.background, spotColor = theme.background)
             .clip(shape)
-            .background(theme.surface.copy(alpha = bgAlpha))
+            .background(bgColor)
             .then(
-                if (borderWidth > 0.dp) Modifier.border(borderWidth, theme.border, shape)
+                if (borderWidth > 0.dp) Modifier.border(borderWidth, NexusTokens.borderColor(theme), shape)
                 else Modifier
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -196,8 +199,8 @@ private fun DockAppTile(
                 .size(iconSizeDp.dp)
                 .scale(scale)
                 .clip(iconShape)
-                .background(theme.elevatedSurface)
-                .border(1.dp, theme.border, iconShape)
+                .background(NexusTokens.innerCardFill(theme))
+                .border(1.dp, NexusTokens.borderColor(theme), iconShape)
                 .semantics { contentDescription = item.app.label }
                 .clickable(
                     interactionSource = interactionSource,
@@ -224,8 +227,8 @@ private fun DockAppTile(
         if (showLabel) {
             Text(
                 text = item.app.label,
-                style = MaterialTheme.typography.labelLarge,
-                color = theme.textPrimary,
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -260,8 +263,8 @@ private fun DockDrawerTrigger(
                 .size(iconSizeDp.dp)
                 .scale(scale)
                 .clip(shape)
-                .background(theme.primary.copy(alpha = 0.16f))
-                .border(1.dp, theme.primary.copy(alpha = 0.34f), shape)
+                .background(theme.primary.copy(alpha = NexusTokens.DrawerTriggerBgAlpha))
+                .border(1.dp, theme.primary.copy(alpha = NexusTokens.DrawerTriggerBorderAlpha), shape)
                 .semantics { contentDescription = "Open app drawer" }
                 .clickable(
                     interactionSource = interactionSource,
@@ -271,17 +274,17 @@ private fun DockDrawerTrigger(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Apps,
+                imageVector = Icons.Rounded.GridView,
                 contentDescription = "Open app drawer",
                 tint = theme.primary,
-                modifier = Modifier.size((iconSizeDp * 0.44f).dp)
+                modifier = Modifier.size((iconSizeDp * 0.42f).dp)
             )
         }
         if (showLabel) {
             Text(
                 text = "Apps",
-                style = MaterialTheme.typography.labelLarge,
-                color = theme.textPrimary
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.textSecondary
             )
         }
     }

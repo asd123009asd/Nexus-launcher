@@ -8,6 +8,15 @@ import androidx.compose.ui.unit.sp
 
 val NexusTypography = buildNexusTypography()
 
+/** Explicit monospace helper reserved for tabular numeric badges, hex codes, and `/` search cues. */
+val NexusMonoStyle = TextStyle(
+    fontFamily = FontFamily.Monospace,
+    fontWeight = FontWeight.Medium,
+    fontSize = 11.sp,
+    lineHeight = 14.sp,
+    fontFeatureSettings = "tnum"
+)
+
 fun buildNexusTypography(
     fontScale: Float = 1.0f,
     weightBias: Int = 0, // -1 lighter, 0 default, +1 bolder
@@ -23,56 +32,57 @@ fun buildNexusTypography(
     }
 
     return Typography(
+        // Demo hero clock: 3.85rem (~61.6sp), SemiBold, line-height 1.0, tight tracking
         displayLarge = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = weight(FontWeight.SemiBold),
-            fontSize = (68f * s).sp,
-            lineHeight = (72f * s).sp,
-            letterSpacing = (-2.0f + ls).sp,
+            fontSize = (62f * s).sp,
+            lineHeight = (62f * s).sp,
+            letterSpacing = (-2.4f + ls).sp,
             fontFeatureSettings = "tnum"
         ),
         displayMedium = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = weight(FontWeight.SemiBold),
-            fontSize = (44f * s).sp,
-            lineHeight = (48f * s).sp,
-            letterSpacing = (-1.2f + ls).sp,
+            fontSize = (42f * s).sp,
+            lineHeight = (44f * s).sp,
+            letterSpacing = (-1.4f + ls).sp,
             fontFeatureSettings = "tnum"
         ),
         headlineMedium = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = weight(FontWeight.SemiBold),
             fontSize = (28f * s).sp,
-            lineHeight = (34f * s).sp,
-            letterSpacing = (-0.5f + ls).sp,
+            lineHeight = (30f * s).sp,
+            letterSpacing = (-0.6f + ls).sp,
             fontFeatureSettings = "tnum"
         ),
         titleLarge = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = weight(FontWeight.SemiBold),
-            fontSize = (20f * s).sp,
-            lineHeight = (26f * s).sp,
-            letterSpacing = (-0.3f + ls).sp
+            fontSize = (18f * s).sp,
+            lineHeight = (24f * s).sp,
+            letterSpacing = (-0.25f + ls).sp
         ),
         titleMedium = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = weight(FontWeight.SemiBold),
-            fontSize = (15f * s).sp,
-            lineHeight = (20f * s).sp,
-            letterSpacing = ls.sp
+            fontSize = (14f * s).sp,
+            lineHeight = (19f * s).sp,
+            letterSpacing = (-0.1f + ls).sp
         ),
         bodyLarge = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = weight(FontWeight.Normal),
-            fontSize = (15f * s).sp,
-            lineHeight = (22f * s).sp,
+            fontSize = (14f * s).sp,
+            lineHeight = (20f * s).sp,
             letterSpacing = ls.sp
         ),
         bodyMedium = TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = weight(FontWeight.Normal),
             fontSize = (13f * s).sp,
-            lineHeight = (19f * s).sp,
+            lineHeight = (18f * s).sp,
             letterSpacing = ls.sp
         ),
         labelLarge = TextStyle(
@@ -83,12 +93,21 @@ fun buildNexusTypography(
             letterSpacing = ls.sp,
             fontFeatureSettings = "tnum"
         ),
+        // SansSerif with tabular numerals to match Plus Jakarta Sans demo labels
         labelMedium = TextStyle(
-            fontFamily = FontFamily.Monospace,
-            fontWeight = weight(FontWeight.Medium),
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = weight(FontWeight.Normal),
             fontSize = (11f * s).sp,
             lineHeight = (14f * s).sp,
             letterSpacing = ls.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        labelSmall = TextStyle(
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = weight(FontWeight.Medium),
+            fontSize = (10f * s).sp,
+            lineHeight = (13f * s).sp,
+            letterSpacing = (0.1f + ls).sp,
             fontFeatureSettings = "tnum"
         )
     )

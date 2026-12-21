@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -31,7 +30,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +40,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.MediaPlaybackState
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusSlider
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
@@ -73,7 +74,7 @@ fun MediaCenterOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.background.copy(alpha = 0.96f))
+                .background(NexusTokens.drawerBackground(theme, 0.96f))
         ) {
             Column(
                 modifier = Modifier
@@ -89,17 +90,15 @@ fun MediaCenterOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Media Center", style = MaterialTheme.typography.titleLarge, color = theme.textPrimary)
                         Text(
                             "Android MediaSessionManager",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = theme.textSecondary
                         )
                     }
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close media center", tint = theme.textPrimary)
-                    }
+                    NexusCloseButton(onClick = onClose, contentDescription = "Close media center")
                 }
 
                 when {
@@ -190,12 +189,13 @@ fun MediaCenterOverlay(
                         if (mediaState.durationMs > 0L) {
                             val progress = (mediaState.positionMs.toFloat() / mediaState.durationMs.toFloat())
                                 .coerceIn(0f, 1f)
-                            Slider(
+                            NexusSlider(
                                 value = progress,
                                 enabled = mediaState.canSeek,
                                 onValueChange = { frac ->
                                     onSeekTo((frac * mediaState.durationMs).toLong())
-                                }
+                                },
+                                contentDescriptionLabel = "Track progress"
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

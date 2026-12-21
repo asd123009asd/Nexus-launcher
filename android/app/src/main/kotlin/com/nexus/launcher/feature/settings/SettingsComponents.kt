@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.design.LocalNexusAppearance
+import com.nexus.launcher.core.design.NexusSlider
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 
 @Composable
@@ -40,9 +41,9 @@ fun SettingsSectionCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(theme.surface.copy(alpha = appearance.surfaceOpacity.coerceIn(0.65f, 0.98f)))
+            .background(NexusTokens.glassSurface(theme, appearance.surfaceOpacity.coerceIn(0.65f, 0.96f)))
             .then(
-                if (borderWidth > 0.dp) Modifier.border(borderWidth, theme.border, shape)
+                if (borderWidth > 0.dp) Modifier.border(borderWidth, NexusTokens.borderColor(theme), shape)
                 else Modifier
             )
             .padding(appearance.cardPaddingDp.coerceIn(12, 22).dp),
@@ -57,7 +58,7 @@ fun SettingsSectionCard(
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = theme.textSecondary
                 )
             }
@@ -82,9 +83,14 @@ fun SettingsSliderRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = theme.textPrimary)
-            Text(valueText, style = MaterialTheme.typography.labelMedium, color = theme.primary)
+            Text(valueText, style = MaterialTheme.typography.labelMedium, color = theme.textSecondary)
         }
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range)
+        NexusSlider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            contentDescriptionLabel = "$label $valueText"
+        )
     }
 }
 
@@ -106,7 +112,7 @@ fun SettingsToggleRow(
             if (!description.isNullOrBlank()) {
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = theme.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -125,20 +131,24 @@ fun SelectableOptionChip(
     modifier: Modifier = Modifier
 ) {
     val theme = LocalNexusThemeSpec.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(NexusTokens.ChipCornerRadius)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) theme.primary.copy(alpha = 0.22f) else theme.elevatedSurface)
-            .border(1.dp, if (selected) theme.primary.copy(alpha = 0.55f) else theme.border, shape)
+            .background(if (selected) NexusTokens.activeTileFill(theme) else NexusTokens.innerCardFill(theme))
+            .border(
+                width = 1.dp,
+                color = if (selected) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme),
+                shape = shape
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 8.dp),
+            .padding(horizontal = 11.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) theme.primary else theme.textPrimary,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) theme.primary else theme.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

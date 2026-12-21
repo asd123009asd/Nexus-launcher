@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,10 +29,11 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
@@ -42,7 +45,6 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,12 +61,26 @@ import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.DesktopExperienceSettings
 import com.nexus.launcher.core.data.DeviceStatus
 import com.nexus.launcher.core.data.QuickTileId
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusSlider
 import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.design.ResolvedAppearance
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
+import com.nexus.launcher.core.theme.ThemeMode
 import java.util.Locale
+import kotlin.math.roundToInt
 
+/**
+ * Top-anchored floating glass Control Center matching `demo-control-center.png`:
+ * - Translucent panel (`30dp` radius) over dimmed scrim (`black/0.56`)
+ * - 2x2 quick-toggle grid (`accent @ 0.18` bg + `accent @ 0.42` border when active)
+ * - Grouped Brightness & Media Volume sliders (`NexusSlider`)
+ * - Segmented Theme Mode selector (Amoled / Dark / Light)
+ * - Compact Appearance sliders card (Radius / Blur / Opacity)
+ * - 3-column Device footer strip (Model / RAM / OS) + expandable API telemetry
+ */
 @Composable
 fun ControlCenterOverlay(
     visible: Boolean,
@@ -82,26 +98,39 @@ fun ControlCenterOverlay(
     onOpenSystemSettings: () -> Unit,
     onOpenWallpapers: () -> Unit,
     onOpenSettingsCenter: () -> Unit = {},
+    onSelectThemeMode: (ThemeMode) -> Unit = {},
+    activeThemeMode: ThemeMode = ThemeMode.AMOLED_BLACK,
+    appearance: ResolvedAppearance = ResolvedAppearance(),
+    onUpdateAppearance: (ResolvedAppearance) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val motion = LocalNexusMotion.current
     val theme = LocalNexusThemeSpec.current
+    val borderColor = NexusTokens.borderColor(theme)
+    val innerFill = NexusTokens.innerCardFill(theme)
+
     AnimatedVisibility(
         visible = visible,
-        enter = MotionEngine.overlayEnter(motion.config, motion.systemScale),
-        exit = MotionEngine.overlayExit(motion.config, motion.systemScale),
+        enter = MotionEngine.panelEnter(motion.config, motion.systemScale),
+        exit = MotionEngine.panelExit(motion.config, motion.systemScale),
         modifier = modifier
     ) {
         var customizingTiles by remember { mutableStateOf(false) }
         val scrollState = rememberScrollState()
         val orderedTiles = desktopSettings.quickTileOrder
         val visibleTiles = orderedTiles.filterNot { it in desktopSettings.hiddenQuickTiles }
+        val panelShape = RoundedCornerShape(NexusTokens.PanelCornerRadius)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.background.copy(alpha = 0.88f))
-                .clickable(onClick = onClose)
+                .background(NexusTokens.scrimColor(theme))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClose
+                ),
+            contentAlignment = Alignment.TopCenter
         ) {
             Column(
                 modifier = Modifier
@@ -109,14 +138,19 @@ fun ControlCenterOverlay(
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .displayCutoutPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(theme.surface.copy(alpha = 0.94f))
-                    .border(1.dp, theme.border, RoundedCornerShape(28.dp))
-                    .clickable(enabled = false) {}
+                    .padding(horizontal = NexusTokens.PanelOuterPadding, vertical = 10.dp)
+                    .heightIn(max = 760.dp)
+                    .clip(panelShape)
+                    .background(NexusTokens.panelBackground(theme, 0.91f))
+                    .border(1.dp, borderColor, panelShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = false
+                    ) {}
                     .verticalScroll(scrollState)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(NexusTokens.PanelInnerPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Header
                 Row(
@@ -124,27 +158,31 @@ fun ControlCenterOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Control Center",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize),
+                            color = theme.textPrimary
                         )
                         Text(
-                            text = "end4-pC · Live Android telemetry",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Quick settings · Appearance · Device",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = theme.textSecondary
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { customizingTiles = !customizingTiles }) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { customizingTiles = !customizingTiles }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Tune,
                                 contentDescription = "Customize tiles",
-                                tint = if (customizingTiles) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (customizingTiles) theme.primary else theme.textSecondary,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
-                        IconButton(onClick = onToggleExpanded) {
+                        IconButton(onClick = onToggleExpanded, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = if (desktopSettings.controlCenterExpanded) {
                                     Icons.Rounded.ExpandLess
@@ -152,35 +190,30 @@ fun ControlCenterOverlay(
                                     Icons.Rounded.ExpandMore
                                 },
                                 contentDescription = "Expand or collapse dashboard",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = theme.textSecondary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                        IconButton(onClick = onClose) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close control center",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        NexusCloseButton(onClick = onClose, contentDescription = "Close control center")
                     }
                 }
 
-                // Quick Settings Grid (2 columns)
+                // Quick Settings 2-column Grid
                 if (customizingTiles) {
                     Text(
                         text = "Reorder or hide Quick Settings tiles",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = theme.primary
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         orderedTiles.forEachIndexed { idx, tile ->
                             val isHidden = tile in desktopSettings.hiddenQuickTiles
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(NexusTokens.ElevatedSurface)
-                                    .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(14.dp))
+                                    .background(innerFill)
+                                    .border(1.dp, borderColor, RoundedCornerShape(14.dp))
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -192,34 +225,36 @@ fun ControlCenterOverlay(
                                     Icon(
                                         imageVector = tileIcon(tile, status),
                                         contentDescription = null,
-                                        tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = if (isHidden) theme.textSecondary else theme.primary,
+                                        modifier = Modifier.size(17.dp)
                                     )
                                     Text(
                                         text = tile.label,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                        color = if (isHidden) theme.textSecondary else theme.textPrimary
                                     )
                                 }
                                 Row {
                                     IconButton(
                                         onClick = { onMoveTile(tile, -1) },
-                                        enabled = idx > 0
+                                        enabled = idx > 0,
+                                        modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Move earlier", modifier = Modifier.size(18.dp))
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Move earlier", tint = theme.textPrimary, modifier = Modifier.size(16.dp))
                                     }
                                     IconButton(
                                         onClick = { onMoveTile(tile, 1) },
-                                        enabled = idx < orderedTiles.lastIndex
+                                        enabled = idx < orderedTiles.lastIndex,
+                                        modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Move later", modifier = Modifier.size(18.dp))
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Move later", tint = theme.textPrimary, modifier = Modifier.size(16.dp))
                                     }
-                                    IconButton(onClick = { onToggleTileVisibility(tile) }) {
+                                    IconButton(onClick = { onToggleTileVisibility(tile) }, modifier = Modifier.size(32.dp)) {
                                         Icon(
                                             imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                             contentDescription = if (isHidden) "Show tile" else "Hide tile",
-                                            tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
+                                            tint = if (isHidden) theme.textSecondary else theme.primary,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
@@ -227,39 +262,41 @@ fun ControlCenterOverlay(
                         }
                     }
                 } else {
-                    visibleTiles.chunked(2).forEach { rowTiles ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowTiles.forEach { tile ->
-                                QuickTileCard(
-                                    tile = tile,
-                                    status = status,
-                                    darkThemeEnabled = desktopSettings.darkThemeEnabled,
-                                    onClick = {
-                                        if (tile == QuickTileId.DARK_MODE) onToggleDarkTheme()
-                                        else onOpenTileAction(tile)
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            if (rowTiles.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        visibleTiles.chunked(2).forEach { rowTiles ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowTiles.forEach { tile ->
+                                    QuickTileCard(
+                                        tile = tile,
+                                        status = status,
+                                        darkThemeEnabled = desktopSettings.darkThemeEnabled,
+                                        onClick = {
+                                            if (tile == QuickTileId.DARK_MODE) onToggleDarkTheme()
+                                            else onOpenTileAction(tile)
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (rowTiles.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
                 }
 
-                // Sliders (Brightness + Media Volume)
+                // Grouped Brightness & Volume Sliders Card (matching demo-control-center.png)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(NexusTokens.ElevatedSurface.copy(alpha = 0.85f))
-                        .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(innerFill)
+                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val displayedBrightness = if (desktopSettings.windowBrightness < 0f) 0.7f else desktopSettings.windowBrightness
                     Row(
@@ -268,35 +305,36 @@ fun ControlCenterOverlay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Brightness6, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Brightness6, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(15.dp))
                             Text(
-                                text = if (status.canWriteSystemSettings) "System brightness" else "Launcher brightness",
+                                text = if (status.canWriteSystemSettings) "Brightness" else "Launcher brightness",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = theme.textPrimary
                             )
                         }
                         if (!status.canWriteSystemSettings) {
                             Text(
                                 text = "System access",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = theme.primary,
                                 modifier = Modifier.clickable(onClick = onOpenWriteSettings)
                             )
                         } else {
                             Text(
-                                text = "${(displayedBrightness * 100).toInt()}%",
+                                text = "${(displayedBrightness * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = theme.textSecondary
                             )
                         }
                     }
-                    Slider(
+                    NexusSlider(
                         value = displayedBrightness,
                         onValueChange = onBrightnessChange,
-                        valueRange = 0.08f..1f
+                        valueRange = 0.08f..1f,
+                        contentDescriptionLabel = "Brightness"
                     )
 
                     Row(
@@ -305,26 +343,113 @@ fun ControlCenterOverlay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(15.dp))
                             Text(
-                                text = "Media volume",
+                                text = "Volume",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = theme.textPrimary
                             )
                         }
                         Text(
-                            text = "${status.mediaVolume}/${status.mediaMaxVolume}",
+                            text = "${((status.mediaVolume.toFloat() / status.mediaMaxVolume.coerceAtLeast(1)) * 100).roundToInt()}%",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = theme.textSecondary
                         )
                     }
-                    Slider(
+                    NexusSlider(
                         value = status.mediaVolume.toFloat(),
-                        onValueChange = { onVolumeChange(it.toInt()) },
-                        valueRange = 0f..status.mediaMaxVolume.toFloat()
+                        onValueChange = { onVolumeChange(it.roundToInt()) },
+                        valueRange = 0f..status.mediaMaxVolume.coerceAtLeast(1).toFloat(),
+                        contentDescriptionLabel = "Media volume"
+                    )
+                }
+
+                // Segmented Theme Mode Selector (Amoled / Dark / Light) matching demo
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.DarkMode, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(13.dp))
+                        Text(
+                            text = "Theme Mode",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = theme.textSecondary
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(innerFill)
+                            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        val quickModes = listOf(
+                            ThemeMode.AMOLED_BLACK to "Amoled",
+                            ThemeMode.DEEP_DARK to "Dark",
+                            ThemeMode.MATERIAL_LIGHT to "Light"
+                        )
+                        quickModes.forEach { (mode, label) ->
+                            val selected = activeThemeMode == mode ||
+                                (mode == ThemeMode.DEEP_DARK && activeThemeMode == ThemeMode.MATERIAL_DARK)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (selected) theme.primary else theme.surface.copy(alpha = 0f))
+                                    .clickable { onSelectThemeMode(mode) }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    ),
+                                    color = if (selected) NexusTokens.onAccent(theme) else theme.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Compact Appearance Card matching demo sliders
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(innerFill)
+                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Appearance",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = theme.textSecondary
+                    )
+                    CompactAppearanceSlider(
+                        label = "Corner Radius",
+                        value = appearance.cornerRadiusDp.toFloat(),
+                        range = 10f..28f,
+                        onChange = { onUpdateAppearance(appearance.copy(cornerRadiusDp = it.roundToInt(), borderRadiusDp = it.roundToInt())) }
+                    )
+                    CompactAppearanceSlider(
+                        label = "Blur",
+                        value = appearance.blurIntensityDp.toFloat(),
+                        range = 0f..32f,
+                        onChange = { onUpdateAppearance(appearance.copy(blurIntensityDp = it.roundToInt())) }
+                    )
+                    CompactAppearanceSlider(
+                        label = "Opacity",
+                        value = appearance.surfaceOpacity,
+                        range = 0.42f..0.96f,
+                        onChange = { onUpdateAppearance(appearance.copy(surfaceOpacity = it)) }
                     )
                 }
 
@@ -333,11 +458,11 @@ fun ControlCenterOverlay(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(NexusTokens.ElevatedSurface.copy(alpha = 0.72f))
-                            .border(1.dp, NexusTokens.HairlineBorder, RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(innerFill)
+                            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
                             .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -347,40 +472,22 @@ fun ControlCenterOverlay(
                             Text(
                                 text = "System Dashboard",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = theme.textPrimary
                             )
                             Text(
                                 text = "Measured APIs",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                style = MaterialTheme.typography.labelSmall,
+                                color = theme.primary
                             )
                         }
 
                         val ramText = if (status.availableRamMb != null && status.totalRamMb != null) {
-                            String.format(
-                                Locale.US,
-                                "%.1f / %.1f GB free",
-                                status.availableRamMb / 1024f,
-                                status.totalRamMb / 1024f
-                            )
-                        } else {
-                            "Unavailable"
-                        }
-
+                            String.format(Locale.US, "%.1f / %.1f GB free", status.availableRamMb / 1024f, status.totalRamMb / 1024f)
+                        } else "Unavailable"
                         val storageText = if (status.availableStorageGb != null && status.totalStorageGb != null) {
-                            String.format(
-                                Locale.US,
-                                "%.1f / %.0f GB free",
-                                status.availableStorageGb,
-                                status.totalStorageGb
-                            )
-                        } else {
-                            "Unavailable"
-                        }
-
-                        val tempText = status.batteryTempCelsius?.let {
-                            String.format(Locale.US, "%.1f °C", it)
-                        } ?: "Unavailable"
+                            String.format(Locale.US, "%.1f / %.0f GB free", status.availableStorageGb, status.totalStorageGb)
+                        } else "Unavailable"
+                        val tempText = status.batteryTempCelsius?.let { String.format(Locale.US, "%.1f °C", it) } ?: "Unavailable"
 
                         DashboardRow("Battery", "${status.batteryPercent}% · ${if (status.isCharging) "Charging" else "Discharging"}")
                         DashboardRow("Battery temp", tempText)
@@ -392,13 +499,40 @@ fun ControlCenterOverlay(
 
                         Text(
                             text = "Real-time CPU frequency and GPU telemetry are not exposed by unprivileged Android APIs.",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelSmall,
+                            color = theme.textSecondary
                         )
                     }
                 }
 
-                // Bottom action row
+                // 3-column Device footer strip matching demo-control-center.png
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DeviceFooterCell(
+                        icon = Icons.Rounded.PhoneAndroid,
+                        label = "Model",
+                        value = status.deviceModel,
+                        modifier = Modifier.weight(1f)
+                    )
+                    DeviceFooterCell(
+                        icon = Icons.Rounded.Memory,
+                        label = "RAM",
+                        value = status.totalRamMb?.let { String.format(Locale.US, "%.0f GB", it / 1024f) } ?: "N/A",
+                        modifier = Modifier.weight(1f)
+                    )
+                    DeviceFooterCell(
+                        icon = Icons.Rounded.Settings,
+                        label = "OS",
+                        value = "Android ${status.androidVersion}",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Bottom action row (Walls · NEXUS · System)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -428,6 +562,61 @@ fun ControlCenterOverlay(
 }
 
 @Composable
+private fun CompactAppearanceSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit
+) {
+    val theme = LocalNexusThemeSpec.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = theme.textSecondary,
+            modifier = Modifier.weight(0.95f)
+        )
+        NexusSlider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            contentDescriptionLabel = label,
+            modifier = Modifier.weight(1.25f)
+        )
+    }
+}
+
+@Composable
+private fun DeviceFooterCell(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    val theme = LocalNexusThemeSpec.current
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(11.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = theme.textSecondary)
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = theme.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun QuickTileCard(
     tile: QuickTileId,
     status: DeviceStatus,
@@ -435,6 +624,7 @@ private fun QuickTileCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val theme = LocalNexusThemeSpec.current
     val active = when (tile) {
         QuickTileId.WIFI -> status.wifiConnected
         QuickTileId.BLUETOOTH -> status.bluetoothEnabled == true
@@ -443,22 +633,23 @@ private fun QuickTileCard(
         QuickTileId.ROTATION -> status.autoRotateOn
         QuickTileId.BATTERY -> status.isCharging
     }
+    val titleText = if (tile == QuickTileId.BATTERY) "${status.batteryPercent}%" else tile.label
     val subtitle = when (tile) {
-        QuickTileId.WIFI -> if (status.wifiConnected) "Connected · Panel" else "Open Panel"
+        QuickTileId.WIFI -> if (status.wifiConnected) "Connected" else "Open Panel"
         QuickTileId.BLUETOOTH -> when (status.bluetoothEnabled) {
-            true -> "On · Settings"
-            false -> "Off · Settings"
-            null -> "Open Settings"
+            true -> "Ready"
+            false -> "Off"
+            null -> "Settings"
         }
-        QuickTileId.AIRPLANE -> if (status.airplaneModeOn) "On · Settings" else "Off · Settings"
+        QuickTileId.AIRPLANE -> if (status.airplaneModeOn) "On" else "Off"
         QuickTileId.DARK_MODE -> if (darkThemeEnabled) "Dark active" else "Light active"
-        QuickTileId.ROTATION -> if (status.autoRotateOn) "Auto · Settings" else "Locked · Settings"
-        QuickTileId.BATTERY -> "${status.batteryPercent}%" + if (status.isCharging) " · Charging" else ""
+        QuickTileId.ROTATION -> if (status.autoRotateOn) "Auto" else "Locked"
+        QuickTileId.BATTERY -> if (status.isCharging) "Charging" else "Battery"
     }
 
-    val shape = RoundedCornerShape(18.dp)
-    val bg = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else NexusTokens.ElevatedSurface
-    val borderColor = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else NexusTokens.HairlineBorder
+    val shape = RoundedCornerShape(NexusTokens.TileCornerRadius)
+    val bg = if (active) NexusTokens.activeTileFill(theme) else NexusTokens.innerCardFill(theme)
+    val borderColor = if (active) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme)
 
     Row(
         modifier = modifier
@@ -466,28 +657,28 @@ private fun QuickTileCard(
             .background(bg)
             .border(1.dp, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = tileIcon(tile, status),
             contentDescription = tile.label,
-            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
+            tint = if (active) theme.primary else theme.textSecondary,
+            modifier = Modifier.size(18.dp)
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = tile.label,
+                text = titleText,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = theme.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (active) theme.primary else theme.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -497,6 +688,7 @@ private fun QuickTileCard(
 
 @Composable
 private fun DashboardRow(label: String, value: String) {
+    val theme = LocalNexusThemeSpec.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -504,13 +696,13 @@ private fun DashboardRow(label: String, value: String) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelMedium,
+            color = theme.textSecondary
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = theme.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -524,22 +716,23 @@ private fun ActionPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val theme = LocalNexusThemeSpec.current
+    val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
             .clip(shape)
-            .background(NexusTokens.ElevatedSurface)
-            .border(1.dp, NexusTokens.HairlineBorder, shape)
+            .background(NexusTokens.innerCardFill(theme))
+            .border(1.dp, NexusTokens.borderColor(theme), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = theme.primary, modifier = Modifier.size(15.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = theme.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

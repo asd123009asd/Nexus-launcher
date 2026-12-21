@@ -16,16 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,9 @@ import com.nexus.launcher.core.data.DeviceStatus
 import com.nexus.launcher.core.data.MemorySample
 import com.nexus.launcher.core.data.MonitorRefreshInterval
 import com.nexus.launcher.core.data.TelemetrySource
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusProgressBar
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
@@ -71,7 +73,7 @@ fun SystemMonitorOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.background.copy(alpha = 0.98f))
+                .background(NexusTokens.drawerBackground(theme, 0.97f))
         ) {
             Column(
                 modifier = Modifier
@@ -87,21 +89,22 @@ fun SystemMonitorOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("System Monitor", style = MaterialTheme.typography.titleLarge, color = theme.textPrimary)
                         Text(
                             "Honest Android API telemetry · No fabricated readings",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = theme.textSecondary
                         )
                     }
-                    Row {
-                        IconButton(onClick = onRefreshNow) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Refresh telemetry", tint = theme.primary)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onRefreshNow, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Refresh telemetry", tint = theme.primary, modifier = Modifier.size(18.dp))
                         }
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close monitor", tint = theme.textPrimary)
-                        }
+                        NexusCloseButton(onClick = onClose, contentDescription = "Close monitor")
                     }
                 }
 
@@ -143,14 +146,10 @@ fun SystemMonitorOverlay(
                                 "${formatGbFromMb(usedMb)} (${(usedRatio * 100).toInt()}%)",
                                 TelemetrySource.ESTIMATE
                             )
-                            LinearProgressIndicator(
-                                progress = { usedRatio },
-                                color = if (status.lowMemory) theme.accent else theme.primary,
-                                trackColor = theme.elevatedSurface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                            NexusProgressBar(
+                                progress = usedRatio,
+                                height = 6.dp,
+                                fillColor = if (status.lowMemory) theme.accent else theme.primary
                             )
                             if (status.ramThresholdMb != null) {
                                 TelemetryRow(
@@ -194,14 +193,10 @@ fun SystemMonitorOverlay(
                                 String.format(Locale.US, "%.1f GB (%d%%)", used, (usedRatio * 100).toInt()),
                                 TelemetrySource.ESTIMATE
                             )
-                            LinearProgressIndicator(
-                                progress = { usedRatio },
-                                color = theme.secondary,
-                                trackColor = theme.elevatedSurface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                            NexusProgressBar(
+                                progress = usedRatio,
+                                height = 6.dp,
+                                fillColor = theme.secondary
                             )
                         } else {
                             TelemetryRow("Storage", "Unavailable", TelemetrySource.UNAVAILABLE)

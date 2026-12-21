@@ -36,10 +36,16 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,16 +61,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nexus.launcher.core.data.AppCategory
 import com.nexus.launcher.core.data.BackupPreview
 import com.nexus.launcher.core.data.BuiltInWidgetKind
+import com.nexus.launcher.core.data.DeviceStatus
 import com.nexus.launcher.core.data.DockAdvancedConfig
 import com.nexus.launcher.core.data.DockPosition
 import com.nexus.launcher.core.data.DrawerSortOrder
@@ -77,6 +89,7 @@ import com.nexus.launcher.core.data.GestureSlot
 import com.nexus.launcher.core.data.HomeLayoutConfig
 import com.nexus.launcher.core.data.LaunchableApp
 import com.nexus.launcher.core.data.LauncherWidgetConfig
+import com.nexus.launcher.core.data.MediaPlaybackState
 import com.nexus.launcher.core.data.MonitorRefreshInterval
 import com.nexus.launcher.core.data.PrivacyControlsConfig
 import com.nexus.launcher.core.data.QuickTileId
@@ -84,7 +97,11 @@ import com.nexus.launcher.core.data.SmartSearchResult
 import com.nexus.launcher.core.data.WallpaperCropMode
 import com.nexus.launcher.core.data.WallpaperTarget
 import com.nexus.launcher.core.data.WeatherLocationConfig
+import com.nexus.launcher.core.data.WeatherUiState
 import com.nexus.launcher.core.design.LocalNexusAppearance
+import com.nexus.launcher.core.design.NexusMonoStyle
+import com.nexus.launcher.core.design.NexusProgressBar
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.design.ResolvedAppearance
 import com.nexus.launcher.core.motion.MotionConfig
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
@@ -107,6 +124,7 @@ import com.nexus.launcher.feature.wallpaper.WallpaperEngineOverlay
 import com.nexus.launcher.feature.widgets.WidgetBoard
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -269,6 +287,8 @@ fun HomeScreen(
         state.now.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
     }
 
+    val readyWeatherTemp = (state.weatherState as? WeatherUiState.Ready)?.snapshot?.temperatureC?.toInt()
+
     val favoriteApps = remember(state.allApps, state.settings.favoritePackages, state.settings.hiddenPackages) {
         state.allApps.filter {
             it.packageName in state.settings.favoritePackages && it.packageName !in state.settings.hiddenPackages
@@ -286,18 +306,21 @@ fun HomeScreen(
         DockPosition.COMPACT -> 0.dp
     }
 
+    // Faithful demo wallpaper scrim: clean dim overlay so Obsidian Ridges & custom walls stay vivid.
+    val dimOverlay = NexusTokens.wallpaperDimOverlay(theme, appearance.backgroundDim)
+    val bottomFeather = if (theme.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color.Transparent, theme.background.copy(alpha = 0.22f))
+        )
+    } else {
+        Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Transparent))
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        theme.background.copy(alpha = appearance.backgroundDim.coerceIn(0f, 0.78f)),
-                        theme.background.copy(alpha = (appearance.backgroundDim * 0.45f).coerceIn(0f, 0.5f)),
-                        theme.background.copy(alpha = (appearance.backgroundDim + 0.34f).coerceIn(0.25f, 0.88f))
-                    )
-                )
-            )
+            .background(dimOverlay)
+            .background(bottomFeather)
             .pointerInput(anyOverlayOpen, state.isEditMode, gestures, edgeGuardPx) {
                 if (anyOverlayOpen || state.isEditMode) return@pointerInput
                 detectVerticalDragGestures(
@@ -339,16 +362,19 @@ fun HomeScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = layout.pageMarginDp.dp, vertical = 14.dp),
+                .padding(horizontal = layout.pageMarginDp.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(modifier = Modifier.clickable(onClick = onOpenControlCenter)) {
-                FloatingStatusBar(
-                    dateLabel = shortDate,
-                    status = state.status,
-                    isDefaultHome = state.isDefaultLauncher
-                )
-            }
+            FloatingStatusBar(
+                timeLabel = timeText,
+                dateLabel = shortDate,
+                status = state.status,
+                unreadNotificationCount = state.notificationFeed.items.size,
+                weatherTempC = readyWeatherTemp,
+                isDefaultHome = state.isDefaultLauncher,
+                onOpenNotifications = onOpenNotificationCenter,
+                onOpenControlCenter = onOpenControlCenter
+            )
 
             HorizontalPager(
                 state = pagerState,
@@ -363,12 +389,18 @@ fun HomeScreen(
                         timeText = timeText,
                         periodText = periodText,
                         fullDate = fullDate,
+                        status = state.status,
+                        weatherState = state.weatherState,
+                        mediaState = state.mediaState,
                         showDefaultBanner = !state.isDefaultLauncher && !state.settings.dismissDefaultBanner,
                         onToggleClockFormat = onToggleClockFormat,
                         onOpenDrawer = onOpenDrawer,
-                        onOpenControlCenter = onOpenControlCenter,
-                        onOpenWallpaperEngine = onOpenWallpaperEngine,
-                        onOpenSettingsCenter = onOpenSettingsCenter,
+                        onOpenWidgetsPage = { scope.launch { pagerState.animateScrollToPage(1) } },
+                        onOpenMediaCenter = onOpenMediaCenter,
+                        onRequestMediaAccess = onRequestMediaAccess,
+                        onMediaPrev = onMediaPrev,
+                        onMediaToggle = onMediaToggle,
+                        onMediaNext = onMediaNext,
                         onSetDefaultLauncher = onSetDefaultLauncher,
                         onDismissDefaultBanner = onDismissDefaultBanner
                     )
@@ -412,7 +444,7 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = dockBottomExtraPadding),
+                    .padding(top = 10.dp, bottom = dockBottomExtraPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -422,8 +454,8 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(theme.surface.copy(alpha = 0.94f))
-                            .border(1.dp, theme.border, RoundedCornerShape(16.dp))
+                            .background(NexusTokens.panelBackground(theme, 0.94f))
+                            .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(16.dp))
                             .clickable(onClick = onDismissMessage)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -459,7 +491,7 @@ fun HomeScreen(
                     onMediaNext = onMediaNext
                 )
 
-                // Page Indicator (Home · Widgets · Favorites)
+                // Page Indicator (Home · Widgets · Favorites) matching demo dot/pill geometry
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -471,7 +503,14 @@ fun HomeScreen(
                                 .height(6.dp)
                                 .width(if (active) 22.dp else 6.dp)
                                 .clip(CircleShape)
-                                .background(if (active) theme.primary else theme.textPrimary.copy(alpha = 0.25f))
+                                .background(
+                                    if (active) theme.primary
+                                    else theme.textPrimary.copy(alpha = 0.24f)
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { scope.launch { pagerState.animateScrollToPage(idx) } }
                         )
                     }
                 }
@@ -488,6 +527,16 @@ fun HomeScreen(
                     onReorder = onReorderDock,
                     onOpenDrawer = onOpenDrawer,
                     advanced = state.phase4.dockAdvanced
+                )
+
+                // Subtle home gesture indicator pill matching demo bottom anchor
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .width(108.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(theme.textPrimary.copy(alpha = if (theme.isDark) 0.22f else 0.18f))
                 )
             }
         }
@@ -526,7 +575,11 @@ fun HomeScreen(
             onOpenWriteSettings = onOpenWriteSettings,
             onOpenSystemSettings = onOpenSystemSettings,
             onOpenWallpapers = onOpenWallpaperEngine,
-            onOpenSettingsCenter = onOpenSettingsCenter
+            onOpenSettingsCenter = onOpenSettingsCenter,
+            onSelectThemeMode = onSelectThemeMode,
+            activeThemeMode = state.phase4.themeMode,
+            appearance = state.phase4.appearance,
+            onUpdateAppearance = onUpdateAppearance
         )
 
         // Phase 3 Wallpaper Engine Overlay
@@ -691,31 +744,45 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Reconstructed Page 0 matching `demo-home.png`:
+ * Top-aligned Hero Clock + date/accent line + glass search pill,
+ * vivid open wallpaper space in the middle,
+ * and a compact glass widget strip (Weather + Battery + Music player) anchored above the dock.
+ */
 @Composable
 private fun HeroClockHomePage(
     timeText: String,
     periodText: String,
     fullDate: String,
+    status: DeviceStatus,
+    weatherState: WeatherUiState,
+    mediaState: MediaPlaybackState,
     showDefaultBanner: Boolean,
     onToggleClockFormat: () -> Unit,
     onOpenDrawer: () -> Unit,
-    onOpenControlCenter: () -> Unit,
-    onOpenWallpaperEngine: () -> Unit,
-    onOpenSettingsCenter: () -> Unit,
+    onOpenWidgetsPage: () -> Unit,
+    onOpenMediaCenter: () -> Unit,
+    onRequestMediaAccess: () -> Unit,
+    onMediaPrev: () -> Unit,
+    onMediaToggle: () -> Unit,
+    onMediaNext: () -> Unit,
     onSetDefaultLauncher: () -> Unit,
     onDismissDefaultBanner: () -> Unit
 ) {
     val theme = LocalNexusThemeSpec.current
     val appearance = LocalNexusAppearance.current
-    val chipShape = RoundedCornerShape(appearance.cornerRadiusDp.coerceIn(12, 22).dp)
+    val searchShape = RoundedCornerShape(NexusTokens.SearchCornerRadius)
+    val widgetBg = NexusTokens.widgetSurface(theme, appearance.surfaceOpacity)
+    val borderColor = NexusTokens.borderColor(theme)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.Center,
+            .padding(top = 18.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.Start
     ) {
+        // Hero Clock Block (top-aligned, crisp tabular digits)
         Column(
             modifier = Modifier.clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -725,7 +792,7 @@ private fun HeroClockHomePage(
         ) {
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = timeText,
@@ -735,46 +802,77 @@ private fun HeroClockHomePage(
                 if (periodText.isNotEmpty()) {
                     Text(
                         text = periodText,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
                         color = theme.textSecondary,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        modifier = Modifier.padding(bottom = 10.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = fullDate,
-                style = MaterialTheme.typography.bodyLarge,
-                color = theme.textSecondary
-            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = fullDate,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = theme.textSecondary
+                )
+                val accentSummary = when (weatherState) {
+                    is WeatherUiState.Ready -> "${weatherState.snapshot.temperatureC.toInt()}° ${weatherState.snapshot.locationLabel}"
+                    else -> null
+                }
+                if (accentSummary != null) {
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = theme.textSecondary
+                    )
+                    Text(
+                        text = accentSummary,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = theme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
+        // Rounded glass search pill with mono `/` cue matching demo
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(chipShape)
-                .background(theme.surface.copy(alpha = appearance.surfaceOpacity))
-                .border(appearance.borderThicknessDp.dp, theme.border, chipShape)
+                .clip(searchShape)
+                .background(NexusTokens.glassSurface(theme, appearance.surfaceOpacity))
+                .border(appearance.borderThicknessDp.dp, borderColor, searchShape)
+                .semantics { contentDescription = "Search applications" }
                 .clickable(onClick = onOpenDrawer)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.Search, contentDescription = null, tint = theme.primary, modifier = Modifier.size(18.dp))
-            Text("Search applications", style = MaterialTheme.typography.bodyMedium, color = theme.textSecondary)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HeroShortcutButton(Icons.Rounded.Tune, "Controls", onOpenControlCenter, Modifier.weight(1f))
-            HeroShortcutButton(Icons.Rounded.Wallpaper, "Walls", onOpenWallpaperEngine, Modifier.weight(1f))
-            HeroShortcutButton(Icons.Rounded.Settings, "Settings", onOpenSettingsCenter, Modifier.weight(1f))
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = null,
+                tint = theme.textSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Search apps, shortcuts, settings",
+                style = MaterialTheme.typography.bodyMedium,
+                color = theme.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "/",
+                style = NexusMonoStyle,
+                color = theme.textSecondary.copy(alpha = 0.72f)
+            )
         }
 
         AnimatedVisibility(
@@ -785,35 +883,362 @@ private fun HeroClockHomePage(
             DefaultLauncherCard(
                 onSetDefault = onSetDefaultLauncher,
                 onDismiss = onDismissDefaultBanner,
-                modifier = Modifier.padding(top = 18.dp)
+                modifier = Modifier.padding(top = 12.dp)
+            )
+        }
+
+        // Open negative space over wallpaper middle
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Anchored Home Widget Preview Stack matching demo Page 0 (Weather + Battery + Music)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(NexusTokens.WidgetGap)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NexusTokens.WidgetGap)
+            ) {
+                HomeWeatherMiniCard(
+                    weatherState = weatherState,
+                    bgColor = widgetBg,
+                    borderColor = borderColor,
+                    onClick = onOpenWidgetsPage,
+                    modifier = Modifier.weight(1f)
+                )
+                HomeBatteryMiniCard(
+                    status = status,
+                    bgColor = widgetBg,
+                    borderColor = borderColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            HomeMusicMiniCard(
+                mediaState = mediaState,
+                bgColor = widgetBg,
+                borderColor = borderColor,
+                onOpenMediaCenter = onOpenMediaCenter,
+                onRequestMediaAccess = onRequestMediaAccess,
+                onPrev = onMediaPrev,
+                onTogglePlayPause = onMediaToggle,
+                onNext = onMediaNext
             )
         }
     }
 }
 
 @Composable
-private fun HeroShortcutButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
+private fun HomeWeatherMiniCard(
+    weatherState: WeatherUiState,
+    bgColor: Color,
+    borderColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val theme = LocalNexusThemeSpec.current
-    val appearance = LocalNexusAppearance.current
-    val shape = RoundedCornerShape(16.dp)
-    Row(
+    val shape = RoundedCornerShape(NexusTokens.CardCornerRadius)
+
+    Column(
         modifier = modifier
+            .height(106.dp)
             .clip(shape)
-            .background(theme.surface.copy(alpha = appearance.surfaceOpacity))
-            .border(1.dp, theme.border, shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(NexusTokens.WidgetPadding),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Icon(icon, contentDescription = null, tint = theme.primary, modifier = Modifier.size(15.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = theme.textPrimary, maxLines = 1)
+        when (weatherState) {
+            is WeatherUiState.Ready -> {
+                val snap = weatherState.snapshot
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WbSunny,
+                        contentDescription = null,
+                        tint = theme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = snap.conditionLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = theme.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = "${snap.temperatureC.toInt()}°",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = theme.textPrimary
+                    )
+                    Text(
+                        text = "${snap.humidityPercent}% RH",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = theme.textSecondary
+                    )
+                }
+                Text(
+                    text = snap.locationLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = theme.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            WeatherUiState.Loading -> {
+                Text("Weather", style = MaterialTheme.typography.labelLarge, color = theme.textSecondary)
+                Text("Loading...", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
+                NexusProgressBar(progress = 0.45f)
+            }
+            else -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        tint = theme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Open-Meteo",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = theme.textSecondary
+                    )
+                }
+                Text(
+                    text = "Set city",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = theme.textPrimary
+                )
+                Text(
+                    text = "Tap to configure weather",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = theme.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun HomeBatteryMiniCard(
+    status: DeviceStatus,
+    bgColor: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val theme = LocalNexusThemeSpec.current
+    val shape = RoundedCornerShape(NexusTokens.CardCornerRadius)
+
+    Column(
+        modifier = modifier
+            .height(106.dp)
+            .clip(shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
+            .padding(NexusTokens.WidgetPadding),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (status.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryFull,
+                contentDescription = null,
+                tint = theme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = if (status.isCharging) "Charging" else "On battery",
+                style = MaterialTheme.typography.labelSmall,
+                color = theme.textSecondary,
+                maxLines = 1
+            )
+        }
+        Text(
+            text = "${status.batteryPercent}%",
+            style = MaterialTheme.typography.headlineMedium,
+            color = theme.textPrimary
+        )
+        NexusProgressBar(
+            progress = (status.batteryPercent / 100f).coerceIn(0f, 1f),
+            height = 5.dp
+        )
+    }
+}
+
+@Composable
+private fun HomeMusicMiniCard(
+    mediaState: MediaPlaybackState,
+    bgColor: Color,
+    borderColor: Color,
+    onOpenMediaCenter: () -> Unit,
+    onRequestMediaAccess: () -> Unit,
+    onPrev: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit
+) {
+    val theme = LocalNexusThemeSpec.current
+    val shape = RoundedCornerShape(NexusTokens.CardCornerRadius)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
+            .clickable(
+                onClick = if (mediaState.hasPermission) onOpenMediaCenter else onRequestMediaAccess
+            )
+            .padding(NexusTokens.WidgetPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = when {
+                        !mediaState.hasPermission -> "Media controls"
+                        !mediaState.hasActiveSession -> "Nothing playing"
+                        else -> mediaState.title
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = theme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = when {
+                        !mediaState.hasPermission -> "Tap to allow Notification Access"
+                        !mediaState.hasActiveSession -> "Start playback in any media app"
+                        else -> listOf(mediaState.artist, mediaState.album).filter { it.isNotBlank() }.joinToString(" · ")
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = theme.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (mediaState.hasActiveSession) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onPrev),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = "Previous track",
+                            tint = theme.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(theme.primary)
+                            .clickable(onClick = onTogglePlayPause),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (mediaState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (mediaState.isPlaying) "Pause" else "Play",
+                            tint = NexusTokens.onAccent(theme),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onNext),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = "Next track",
+                            tint = theme.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(theme.primary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = theme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        if (mediaState.hasActiveSession && mediaState.durationMs > 0L) {
+            val progress = (mediaState.positionMs.toFloat() / mediaState.durationMs.toFloat()).coerceIn(0f, 1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = formatCompactMs(mediaState.positionMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = theme.textSecondary
+                )
+                NexusProgressBar(
+                    progress = progress,
+                    height = 4.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = formatCompactMs(mediaState.durationMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = theme.textSecondary
+                )
+            }
+        }
+    }
+}
+
+private fun formatCompactMs(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    return String.format(Locale.US, "%d:%02d", totalSec / 60L, totalSec % 60L)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -827,11 +1252,13 @@ private fun FavoritesHomePage(
     onOpenDrawer: () -> Unit
 ) {
     val theme = LocalNexusThemeSpec.current
+    val appearance = LocalNexusAppearance.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(top = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -846,11 +1273,11 @@ private fun FavoritesHomePage(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(theme.surface.copy(alpha = 0.78f))
-                    .border(1.dp, theme.border, RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(NexusTokens.CardCornerRadius))
+                    .background(NexusTokens.widgetSurface(theme, appearance.surfaceOpacity))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(NexusTokens.CardCornerRadius))
                     .clickable(onClick = onOpenDrawer)
-                    .padding(22.dp),
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text("No favorite apps yet", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
@@ -884,8 +1311,8 @@ private fun FavoritesHomePage(
                             modifier = Modifier
                                 .size(layout.iconSizeDp.dp)
                                 .clip(RoundedCornerShape((layout.iconSizeDp * 0.30f).dp))
-                                .background(theme.elevatedSurface)
-                                .border(1.dp, theme.border, RoundedCornerShape((layout.iconSizeDp * 0.30f).dp)),
+                                .background(NexusTokens.innerCardFill(theme))
+                                .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape((layout.iconSizeDp * 0.30f).dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             val loadedIcon = icon
@@ -907,8 +1334,8 @@ private fun FavoritesHomePage(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = app.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = theme.textPrimary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = theme.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center

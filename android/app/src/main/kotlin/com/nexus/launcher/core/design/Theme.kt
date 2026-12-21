@@ -25,13 +25,13 @@ import com.nexus.launcher.core.theme.ThemePresets
 @Immutable
 data class ResolvedAppearance(
     val backgroundOpacity: Float = 0.85f,
-    val surfaceOpacity: Float = 0.78f,
+    val surfaceOpacity: Float = NexusTokens.DefaultSurfaceOpacity,
     val blurIntensityDp: Int = 18,
-    val backgroundDim: Float = 0.28f,
+    val backgroundDim: Float = NexusTokens.DefaultWallpaperDim,
     val cornerRadiusDp: Int = 22,
     val borderRadiusDp: Int = 22,
     val borderThicknessDp: Float = 1.0f,
-    val cardPaddingDp: Int = 16,
+    val cardPaddingDp: Int = 14,
     val shadowIntensity: Float = 0.35f,
     val elevationDp: Int = 4,
     val glassEnabled: Boolean = true,
@@ -99,6 +99,7 @@ fun NexusLauncherTheme(
         }
         resolvedSpec.isDark -> darkColorScheme(
             primary = resolvedSpec.primary,
+            onPrimary = NexusTokens.onAccent(resolvedSpec),
             secondary = resolvedSpec.secondary,
             tertiary = resolvedSpec.accent,
             background = resolvedSpec.background,
@@ -111,6 +112,7 @@ fun NexusLauncherTheme(
         )
         else -> lightColorScheme(
             primary = resolvedSpec.primary,
+            onPrimary = NexusTokens.onAccent(resolvedSpec),
             secondary = resolvedSpec.secondary,
             tertiary = resolvedSpec.accent,
             background = resolvedSpec.background,

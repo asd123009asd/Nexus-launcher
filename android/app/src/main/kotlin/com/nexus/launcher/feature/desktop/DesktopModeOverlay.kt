@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mouse
@@ -37,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.DesktopModeState
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
@@ -68,7 +69,7 @@ fun DesktopModeOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.background.copy(alpha = 0.98f))
+                .background(NexusTokens.drawerBackground(theme, 0.97f))
         ) {
             Column(
                 modifier = Modifier
@@ -84,21 +85,22 @@ fun DesktopModeOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Desktop Mode", style = MaterialTheme.typography.titleLarge, color = theme.textPrimary)
                         Text(
                             "External display Presentation shell",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = theme.textSecondary
                         )
                     }
-                    Row {
-                        IconButton(onClick = onRefreshDisplays) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Scan displays", tint = theme.primary)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onRefreshDisplays, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Scan displays", tint = theme.primary, modifier = Modifier.size(18.dp))
                         }
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close desktop mode", tint = theme.textPrimary)
-                        }
+                        NexusCloseButton(onClick = onClose, contentDescription = "Close desktop mode")
                     }
                 }
 

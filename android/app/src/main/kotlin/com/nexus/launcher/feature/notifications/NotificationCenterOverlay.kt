@@ -4,15 +4,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,28 +27,38 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.LauncherNotificationItem
 import com.nexus.launcher.core.data.NotificationFeedState
+import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
-import com.nexus.launcher.feature.settings.SettingsSectionCard
 import com.nexus.launcher.feature.settings.SettingsToggleRow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+/**
+ * Top-anchored floating glass Notification Center matching `demo-notifications.png`:
+ * - Same `30dp` panel radius, dimmed scrim, and 220ms slide-down motion as Control Center
+ * - Centered privacy consent card with solid accent CTA when Notification Access is absent
+ * - Local-memory-only notification feed with grouping, redaction, and ColorOS guidance preserved
+ */
 @Composable
 fun NotificationCenterOverlay(
     visible: Boolean,
@@ -67,73 +77,150 @@ fun NotificationCenterOverlay(
 ) {
     val motion = LocalNexusMotion.current
     val theme = LocalNexusThemeSpec.current
+    val borderColor = NexusTokens.borderColor(theme)
+    val innerFill = NexusTokens.innerCardFill(theme)
+    val panelShape = RoundedCornerShape(NexusTokens.PanelCornerRadius)
 
     AnimatedVisibility(
         visible = visible,
-        enter = MotionEngine.overlayEnter(motion.config, motion.systemScale),
-        exit = MotionEngine.overlayExit(motion.config, motion.systemScale),
+        enter = MotionEngine.panelEnter(motion.config, motion.systemScale),
+        exit = MotionEngine.panelExit(motion.config, motion.systemScale),
         modifier = modifier
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.background.copy(alpha = 0.98f))
+                .background(NexusTokens.scrimColor(theme))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClose
+                ),
+            contentAlignment = Alignment.TopCenter
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .displayCutoutPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = NexusTokens.PanelOuterPadding, vertical = 10.dp)
+                    .heightIn(max = 660.dp)
+                    .clip(panelShape)
+                    .background(NexusTokens.panelBackground(theme, 0.92f))
+                    .border(1.dp, borderColor, panelShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = false
+                    ) {}
+                    .verticalScroll(rememberScrollState())
+                    .padding(NexusTokens.PanelInnerPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Notification Center", style = MaterialTheme.typography.titleLarge, color = theme.textPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "${feed.items.size} active · Local memory only",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "Notifications",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = theme.textPrimary
+                        )
+                        Text(
+                            text = when {
+                                !feed.hasPermission -> "Permission required"
+                                !feed.isEnabledByUser -> "Local view paused"
+                                else -> "${feed.items.size} active · Local memory only"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
                             color = theme.textSecondary
                         )
                     }
-                    Row {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         if (feed.items.any { it.isClearable }) {
-                            IconButton(onClick = onClearAll) {
-                                Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear dismissible notifications", tint = theme.primary)
+                            IconButton(onClick = onClearAll, modifier = Modifier.size(32.dp)) {
+                                Icon(
+                                    Icons.Rounded.DeleteSweep,
+                                    contentDescription = "Clear dismissible notifications",
+                                    tint = theme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close notifications", tint = theme.textPrimary)
-                        }
+                        NexusCloseButton(onClick = onClose, contentDescription = "Close notifications")
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Explicit consent & privacy controls
-                    SettingsSectionCard(
-                        title = "Privacy & Access",
-                        subtitle = "Zero cloud upload · Notification text is never saved to disk"
+                // Consent card matching demo-notifications.png when permission is missing
+                if (!feed.hasPermission) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(innerFill)
+                            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 18.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            tint = theme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "Notification Listener Consent",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = theme.textPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "On Android, NEXUS reads notifications only after you grant explicit NotificationListenerService access. Nothing leaves your device or is saved to disk. On ColorOS devices, if notifications stop after a reboot or force-stop, re-check Notification Access and allow background activity in App Info.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = theme.textSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = onOpenPermissionSettings,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = theme.primary,
+                                contentColor = NexusTokens.onAccent(theme)
+                            )
+                        ) {
+                            Text(
+                                text = "Open Notification Access Settings",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                } else {
+                    // Compact privacy toggles when access is granted
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(innerFill)
+                            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         SettingsToggleRow(
                             label = "Enable Notification Center",
-                            description = "Optional local view powered by NotificationListenerService",
                             checked = feed.isEnabledByUser,
                             onCheckedChange = onToggleEnabled
                         )
                         SettingsToggleRow(
                             label = "Redact private notifications",
-                            description = "Hide body text for private/secret system notifications",
                             checked = redactSensitive,
                             onCheckedChange = onToggleRedact
                         )
@@ -144,68 +231,77 @@ fun NotificationCenterOverlay(
                         )
                     }
 
-                    if (!feed.hasPermission) {
-                        SettingsSectionCard(
-                            title = "Notification Access Required",
-                            subtitle = "Explicit user consent required by Android"
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.Top
+                    when {
+                        !feed.isEnabledByUser -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(innerFill)
+                                    .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Rounded.Security, contentDescription = null, tint = theme.primary, modifier = Modifier.size(20.dp))
+                                Text("Notification Center Paused", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
                                 Text(
-                                    "To show notification cards or dismiss alerts, Android requires granting Notification Access to NEXUS Launcher. Notifications stay in device memory only and are cleared immediately if access is revoked or disabled. On ColorOS devices, if notifications stop after a reboot or force-stop, re-check Notification Access and allow background activity in App Info.",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    "Toggle \"Enable Notification Center\" above to show active notifications.",
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = theme.textSecondary
                                 )
                             }
-                            Button(onClick = onOpenPermissionSettings, modifier = Modifier.fillMaxWidth()) {
-                                Text("Open Notification Access Settings")
+                        }
+                        !feed.isConnected -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(innerFill)
+                                    .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Waiting for listener connection", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
+                                Text(
+                                    "Android may rebind the notification listener after permissions change.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = theme.textSecondary
+                                )
+                                OutlinedButton(onClick = onOpenPermissionSettings, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Review Notification Access")
+                                }
                             }
                         }
-                    } else if (!feed.isEnabledByUser) {
-                        SettingsSectionCard(
-                            title = "Notification Center Paused",
-                            subtitle = "Access is granted, but local display is turned off."
-                        ) {
-                            Text(
-                                "Toggle \"Enable Notification Center\" above to show active notifications.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = theme.textSecondary
-                            )
-                        }
-                    } else if (!feed.isConnected) {
-                        SettingsSectionCard(
-                            title = "Waiting for listener connection",
-                            subtitle = "Android may rebind the notification listener after permissions change."
-                        ) {
-                            OutlinedButton(onClick = onOpenPermissionSettings, modifier = Modifier.fillMaxWidth()) {
-                                Text("Review Notification Access")
-                            }
-                        }
-                    } else if (feed.items.isEmpty()) {
-                        SettingsSectionCard(title = "All clear", subtitle = "No active notifications right now.") {
+                        feed.items.isEmpty() -> {
                             Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(innerFill)
+                                    .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                                    .padding(16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Notifications, contentDescription = null, tint = theme.textSecondary)
-                                Text(
-                                    "Incoming notifications will appear here in local memory while NEXUS is running.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = theme.textSecondary
-                                )
+                                Icon(Icons.Rounded.Notifications, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(18.dp))
+                                Column {
+                                    Text("All clear", style = MaterialTheme.typography.titleMedium, color = theme.textPrimary)
+                                    Text(
+                                        "No active notifications right now.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = theme.textSecondary
+                                    )
+                                }
                             }
                         }
-                    } else {
-                        if (groupedByApp) {
+                        groupedByApp -> {
                             val grouped = feed.items.groupBy { it.appLabel }
                             grouped.forEach { (appLabel, items) ->
-                                SettingsSectionCard(
-                                    title = appLabel,
-                                    subtitle = "${items.size} notification(s)"
-                                ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "$appLabel · ${items.size}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = theme.textSecondary
+                                    )
                                     items.forEach { item ->
                                         NotificationCardRow(
                                             item = item,
@@ -215,17 +311,19 @@ fun NotificationCenterOverlay(
                                     }
                                 }
                             }
-                        } else {
-                            feed.items.forEach { item ->
-                                NotificationCardRow(
-                                    item = item,
-                                    onOpen = { onOpenNotification(item.key) },
-                                    onDismiss = { onDismissNotification(item.key) }
-                                )
+                        }
+                        else -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                feed.items.forEach { item ->
+                                    NotificationCardRow(
+                                        item = item,
+                                        onOpen = { onOpenNotification(item.key) },
+                                        onDismiss = { onDismissNotification(item.key) }
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
                 }
             }
         }
@@ -247,8 +345,8 @@ private fun NotificationCardRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(theme.elevatedSurface)
-            .border(1.dp, theme.border, RoundedCornerShape(16.dp))
+            .background(NexusTokens.innerCardFill(theme))
+            .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(16.dp))
             .clickable(enabled = item.hasContentIntent, onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -256,9 +354,9 @@ private fun NotificationCardRow(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .clip(CircleShape)
-                .background(theme.primary.copy(alpha = 0.16f)),
+                .background(NexusTokens.activeTileFill(theme)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -283,14 +381,14 @@ private fun NotificationCardRow(
                 )
                 Text(
                     timeText,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = theme.textSecondary
                 )
             }
             if (item.body.isNotBlank()) {
                 Text(
                     item.body,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelMedium,
                     color = theme.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -298,17 +396,17 @@ private fun NotificationCardRow(
             }
             Text(
                 if (item.isOngoing) "${item.appLabel} · Ongoing" else item.appLabel,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = theme.primary
             )
         }
         if (item.isClearable) {
-            IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+            IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
                 Icon(
                     Icons.Rounded.Close,
                     contentDescription = "Dismiss notification",
                     tint = theme.textSecondary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
