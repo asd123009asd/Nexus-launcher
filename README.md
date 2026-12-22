@@ -1,13 +1,5 @@
 # NEXUS Launcher
 
-\<p align="center">
-&#x20; \<strong>A modern Android launcher with a customizable, AMOLED-inspired interface.\</strong>
-\</p>
-
-\<p align="center">
-&#x20; Kotlin · Jetpack Compose · Material 3 · Android
-\</p>
-
 ---
 
 ## Giới thiệu
