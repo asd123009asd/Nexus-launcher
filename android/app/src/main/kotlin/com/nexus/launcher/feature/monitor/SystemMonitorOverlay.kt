@@ -167,8 +167,8 @@ fun SystemMonitorOverlay(
                                     .fillMaxWidth()
                                     .height(92.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(theme.elevatedSurface)
-                                    .border(1.dp, theme.border, RoundedCornerShape(14.dp))
+                                    .background(NexusTokens.innerCardFill(theme))
+                                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(14.dp))
                                     .padding(10.dp)
                             )
                         } else {

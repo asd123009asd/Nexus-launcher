@@ -22,8 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +42,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.ExtractedPalette
+import com.nexus.launcher.core.design.NexusPrimaryButton
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import com.nexus.launcher.core.theme.NexusThemeSpec
 import com.nexus.launcher.core.theme.SavedCustomTheme
@@ -143,7 +143,8 @@ fun ThemeGallerySection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(activeTheme.elevatedSurface)
+                        .background(NexusTokens.innerCardFill(activeTheme))
+                        .border(1.dp, NexusTokens.borderColor(activeTheme), RoundedCornerShape(12.dp))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -229,16 +230,13 @@ fun ThemeGallerySection(
                         }
                     }
                 }
-                Button(
+                NexusPrimaryButton(
+                    text = "Apply Dynamic Wallpaper Palette",
                     onClick = onApplyExtractedPalette,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = pal.primaryAccent,
-                        contentColor = Color(0xFF050507)
-                    ),
+                    containerColor = pal.primaryAccent,
+                    contentColor = Color(0xFF050507),
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Apply Dynamic Wallpaper Palette")
-                }
+                )
             }
         }
 
@@ -415,7 +413,8 @@ fun ThemeGallerySection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(activeTheme.elevatedSurface)
+                            .background(NexusTokens.innerCardFill(activeTheme))
+                            .border(1.dp, NexusTokens.borderColor(activeTheme), RoundedCornerShape(14.dp))
                             .clickable { onApplyPreset(saved.spec) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,

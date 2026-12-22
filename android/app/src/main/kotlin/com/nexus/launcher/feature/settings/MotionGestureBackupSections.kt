@@ -35,6 +35,9 @@ import com.nexus.launcher.core.data.GestureBinding
 import com.nexus.launcher.core.data.GestureConfig
 import com.nexus.launcher.core.data.GestureSlot
 import com.nexus.launcher.core.data.LaunchableApp
+import com.nexus.launcher.core.design.NexusPrimaryButton
+import com.nexus.launcher.core.design.NexusSecondaryButton
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.AnimationPreset
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionConfig
@@ -133,8 +136,8 @@ fun GestureEditorSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(theme.elevatedSurface)
-                    .border(1.dp, theme.border, RoundedCornerShape(14.dp))
+                    .background(NexusTokens.innerCardFill(theme))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(14.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -182,8 +185,9 @@ fun GestureEditorSection(
     pickingAppForSlot?.let { slot ->
         AlertDialog(
             onDismissRequest = { pickingAppForSlot = null },
-            containerColor = theme.surface,
-            title = { Text("Select app for ${slot.label}") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = NexusTokens.panelBackground(theme, 0.96f),
+            title = { Text("Select app for ${slot.label}", color = theme.textPrimary) },
             text = {
                 Column(
                     modifier = Modifier
@@ -196,7 +200,8 @@ fun GestureEditorSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(theme.elevatedSurface)
+                                .background(NexusTokens.innerCardFill(theme))
+                                .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(10.dp))
                                 .clickable {
                                     val updated = gestures.bindings.toMutableMap()
                                     updated[slot] = GestureBinding(GestureAction.LAUNCH_APP, app.packageName)
@@ -234,42 +239,29 @@ fun BackupAndRestoreSection(
             title = "Backup & Restore (SAF)",
             subtitle = "Exports theme, appearance, home layout, dock config, widgets, favorites, gestures, and animation settings to JSON via Android Storage Access Framework."
         ) {
-            Button(
+            NexusPrimaryButton(
+                text = "Export Configuration JSON",
                 onClick = onExportBackup,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = theme.primary,
-                    contentColor = theme.background
-                )
-            ) {
-                Text("Export Configuration JSON")
-            }
-            Button(
+                modifier = Modifier.fillMaxWidth()
+            )
+            NexusSecondaryButton(
+                text = "Import & Preview Backup JSON",
                 onClick = onImportBackup,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = theme.elevatedSurface,
-                    contentColor = theme.textPrimary
-                )
-            ) {
-                Text("Import & Preview Backup JSON")
-            }
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         SettingsSectionCard(
             title = "Reset Configuration",
             subtitle = "Restores Phase 4 theme, appearance, layout, dock, animation, and gesture settings to safe defaults."
         ) {
-            Button(
+            NexusPrimaryButton(
+                text = "Reset All to Defaults",
                 onClick = { showResetConfirm = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
-                    contentColor = MaterialTheme.colorScheme.error
-                )
-            ) {
-                Text("Reset All to Defaults")
-            }
+                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
+                contentColor = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 
@@ -277,8 +269,9 @@ fun BackupAndRestoreSection(
         val p = preview.payload
         AlertDialog(
             onDismissRequest = onDismissPreview,
-            containerColor = theme.surface,
-            title = { Text("Restore Backup Preview") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = NexusTokens.panelBackground(theme, 0.96f),
+            title = { Text("Restore Backup Preview", color = theme.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Schema version: v${p.schemaVersion}", style = MaterialTheme.typography.labelLarge, color = theme.textPrimary)
@@ -301,7 +294,10 @@ fun BackupAndRestoreSection(
                 TextButton(onClick = onDismissPreview) { Text("Cancel") }
             },
             confirmButton = {
-                Button(onClick = { onConfirmRestore(preview) }) { Text("Overwrite & Restore") }
+                NexusPrimaryButton(
+                    text = "Overwrite & Restore",
+                    onClick = { onConfirmRestore(preview) }
+                )
             }
         )
     }
@@ -309,8 +305,9 @@ fun BackupAndRestoreSection(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            containerColor = theme.surface,
-            title = { Text("Reset NEXUS Launcher?") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = NexusTokens.panelBackground(theme, 0.96f),
+            title = { Text("Reset NEXUS Launcher?", color = theme.textPrimary) },
             text = {
                 Text("This clears your Phase 4 theme, appearance, layout, dock style, motion, and gesture customizations. Installed apps are never affected.")
             },
@@ -318,15 +315,15 @@ fun BackupAndRestoreSection(
                 TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") }
             },
             confirmButton = {
-                Button(
+                NexusPrimaryButton(
+                    text = "Reset",
                     onClick = {
                         showResetConfirm = false
                         onResetAll()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Reset")
-                }
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = theme.textPrimary
+                )
             }
         )
     }

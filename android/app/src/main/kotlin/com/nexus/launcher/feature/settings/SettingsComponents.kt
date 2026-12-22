@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.design.LocalNexusAppearance
 import com.nexus.launcher.core.design.NexusSlider
+import com.nexus.launcher.core.design.NexusSwitch
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 
@@ -119,7 +119,11 @@ fun SettingsToggleRow(
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        NexusSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            contentDescriptionLabel = label
+        )
     }
 }
 

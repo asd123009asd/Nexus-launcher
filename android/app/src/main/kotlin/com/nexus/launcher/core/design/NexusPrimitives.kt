@@ -1,5 +1,8 @@
 package com.nexus.launcher.core.design
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,14 +10,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,16 +37,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
@@ -128,6 +147,141 @@ fun NexusSlider(
 }
 
 /**
+ * Slim 40x24dp pill toggle switch matching `ToggleRow` in `src/components/WorkspaceSettings.tsx`.
+ */
+@Composable
+fun NexusSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    contentDescriptionLabel: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val theme = LocalNexusThemeSpec.current
+    val offTrack = if (theme.isDark) Color(0xFFA3A5B3).copy(alpha = 0.28f) else Color(0xFF5C6170).copy(alpha = 0.26f)
+    val trackColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> offTrack.copy(alpha = 0.16f)
+            checked -> theme.primary
+            else -> offTrack
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "nexusSwitchTrack"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 20.dp else 4.dp,
+        animationSpec = tween(durationMillis = 160),
+        label = "nexusSwitchThumb"
+    )
+
+    Box(
+        modifier = modifier
+            .width(40.dp)
+            .height(24.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .semantics {
+                if (contentDescriptionLabel != null) {
+                    contentDescription = contentDescriptionLabel
+                }
+            }
+            .clickable(
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(16.dp)
+                .shadow(2.dp, CircleShape)
+                .clip(CircleShape)
+                .background(if (checked && theme.primary == Color.White) Color(0xFF050507) else Color.White)
+        )
+    }
+}
+
+/**
+ * Primary 12dp-rounded CTA button matching the React demo's solid accent action controls.
+ */
+@Composable
+fun NexusPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    containerColor: Color? = null,
+    contentColor: Color? = null
+) {
+    val theme = LocalNexusThemeSpec.current
+    val bg = containerColor ?: theme.primary
+    val fg = contentColor ?: NexusTokens.onAccent(theme)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = bg,
+            contentColor = fg,
+            disabledContainerColor = NexusTokens.innerCardFill(theme),
+            disabledContentColor = theme.textSecondary
+        ),
+        modifier = modifier
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Subtle hairline-bordered 12dp secondary action button matching React demo inner cards & chips.
+ */
+@Composable
+fun NexusSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accentHighlight: Boolean = false
+) {
+    val theme = LocalNexusThemeSpec.current
+    val shape = RoundedCornerShape(12.dp)
+    val bg = if (accentHighlight) NexusTokens.activeTileFill(theme) else NexusTokens.innerCardFill(theme)
+    val border = if (accentHighlight) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme)
+    val fg = when {
+        !enabled -> theme.textSecondary.copy(alpha = 0.5f)
+        accentHighlight -> theme.primary
+        else -> theme.textPrimary
+    }
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
  * Thin rounded progress bar matching the Battery, Music, and System cards in the original demo.
  */
 @Composable
@@ -135,7 +289,7 @@ fun NexusProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     height: Dp = NexusTokens.ProgressTrackHeight,
-    fillColor: androidx.compose.ui.graphics.Color? = null
+    fillColor: Color? = null
 ) {
     val theme = LocalNexusThemeSpec.current
     val clamped = progress.coerceIn(0f, 1f)
@@ -192,3 +346,4 @@ fun NexusCloseButton(
         )
     }
 }
+

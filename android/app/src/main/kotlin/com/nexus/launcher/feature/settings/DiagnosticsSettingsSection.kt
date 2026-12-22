@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,13 +17,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.DeviceDiagnosticsReport
 import com.nexus.launcher.core.data.DiagnosticStatus
+import com.nexus.launcher.core.design.NexusPrimaryButton
+import com.nexus.launcher.core.design.NexusSecondaryButton
+import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.permissions.WriteSettingsPermissionUiState
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import java.util.Locale
 
 @Composable
 fun DiagnosticsSettingsSection(
     report: DeviceDiagnosticsReport,
+    writeSettingsState: WriteSettingsPermissionUiState = WriteSettingsPermissionUiState(),
     onRefresh: () -> Unit,
+    onOpenWriteSettings: () -> Unit = {},
+    onRecheckWriteSettings: () -> Unit = {},
     onOpenHomeSettings: () -> Unit,
     onOpenAppDetails: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -33,6 +38,13 @@ fun DiagnosticsSettingsSection(
     onOpenSystemSettings: () -> Unit
 ) {
     val theme = LocalNexusThemeSpec.current
+
+    ModifySystemSettingsCard(
+        permissionState = writeSettingsState,
+        onGrantPermission = onOpenWriteSettings,
+        onRecheckStatus = onRecheckWriteSettings,
+        onOpenAppDetails = onOpenAppDetails
+    )
 
     // 1. Device & OS Runtime Identity (zero private identifiers)
     SettingsSectionCard(
@@ -66,9 +78,11 @@ fun DiagnosticsSettingsSection(
             color = theme.textSecondary
         )
 
-        Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) {
-            Text("Refresh Diagnostics")
-        }
+        NexusPrimaryButton(
+            text = "Refresh Diagnostics",
+            onClick = onRefresh,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 
     // 2. Supported Optional Integrations & Permission Status
@@ -86,8 +100,8 @@ fun DiagnosticsSettingsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(theme.elevatedSurface)
-                    .border(1.dp, theme.border, RoundedCornerShape(14.dp))
+                    .background(NexusTokens.innerCardFill(theme))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(14.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -148,27 +162,37 @@ fun DiagnosticsSettingsSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = onOpenHomeSettings, modifier = Modifier.weight(1f)) {
-                    Text("Default Home", maxLines = 1)
-                }
-                OutlinedButton(onClick = onOpenBatterySettings, modifier = Modifier.weight(1f)) {
-                    Text("App & Battery", maxLines = 1)
-                }
+                NexusSecondaryButton(
+                    text = "Default Home",
+                    onClick = onOpenHomeSettings,
+                    modifier = Modifier.weight(1f)
+                )
+                NexusSecondaryButton(
+                    text = "App & Battery",
+                    onClick = onOpenBatterySettings,
+                    modifier = Modifier.weight(1f)
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = onOpenNotificationAccess, modifier = Modifier.weight(1f)) {
-                    Text("Notification Access", maxLines = 1)
-                }
-                OutlinedButton(onClick = onOpenAppDetails, modifier = Modifier.weight(1f)) {
-                    Text("App Info", maxLines = 1)
-                }
+                NexusSecondaryButton(
+                    text = "Notification Access",
+                    onClick = onOpenNotificationAccess,
+                    modifier = Modifier.weight(1f)
+                )
+                NexusSecondaryButton(
+                    text = "App Info",
+                    onClick = onOpenAppDetails,
+                    modifier = Modifier.weight(1f)
+                )
             }
-            OutlinedButton(onClick = onOpenSystemSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("Open System Settings")
-            }
+            NexusSecondaryButton(
+                text = "Open System Settings",
+                onClick = onOpenSystemSettings,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -208,8 +232,8 @@ private fun TroubleshootingStep(step: String, body: String) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(theme.elevatedSurface)
-            .border(1.dp, theme.border, RoundedCornerShape(12.dp))
+            .background(NexusTokens.innerCardFill(theme))
+            .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(12.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {

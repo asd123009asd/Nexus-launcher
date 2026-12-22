@@ -24,13 +24,10 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,7 +50,9 @@ import com.nexus.launcher.core.data.UpcomingCalendarEvent
 import com.nexus.launcher.core.data.WeatherLocationConfig
 import com.nexus.launcher.core.data.WeatherUiState
 import com.nexus.launcher.core.design.LocalNexusAppearance
+import com.nexus.launcher.core.design.NexusPrimaryButton
 import com.nexus.launcher.core.design.NexusSlider
+import com.nexus.launcher.core.design.NexusSwitch
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import com.nexus.launcher.core.widgets.AppWidgetHostManager
@@ -352,6 +351,7 @@ private fun AddWidgetDialog(
     val theme = LocalNexusThemeSpec.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         containerColor = NexusTokens.panelBackground(theme, 0.96f),
         titleContentColor = theme.textPrimary,
         textContentColor = theme.textSecondary,
@@ -377,17 +377,11 @@ private fun AddWidgetDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Button(
+                NexusPrimaryButton(
+                    text = "Pick Native Android Widget",
                     onClick = onSelectAndroidWidget,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = theme.primary,
-                        contentColor = NexusTokens.onAccent(theme)
-                    )
-                ) {
-                    Text("Pick Native Android Widget")
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -407,6 +401,7 @@ private fun WidgetCustomizeDialog(
     var draft by remember(widget) { mutableStateOf(widget) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         containerColor = NexusTokens.panelBackground(theme, 0.96f),
         titleContentColor = theme.textPrimary,
         textContentColor = theme.textPrimary,
@@ -419,9 +414,10 @@ private fun WidgetCustomizeDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Full width (2 cols)", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
+                    NexusSwitch(
                         checked = draft.spanColumns == 2,
-                        onCheckedChange = { draft = draft.copy(spanColumns = if (it) 2 else 1) }
+                        onCheckedChange = { draft = draft.copy(spanColumns = if (it) 2 else 1) },
+                        contentDescriptionLabel = "Full width"
                     )
                 }
                 if (widget.kind == BuiltInWidgetKind.CLOCK_DIGITAL) {
@@ -431,9 +427,10 @@ private fun WidgetCustomizeDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("24-hour clock", style = MaterialTheme.typography.bodyMedium)
-                        Switch(
+                        NexusSwitch(
                             checked = draft.use24Hour,
-                            onCheckedChange = { draft = draft.copy(use24Hour = it) }
+                            onCheckedChange = { draft = draft.copy(use24Hour = it) },
+                            contentDescriptionLabel = "24-hour clock"
                         )
                     }
                 }
@@ -469,14 +466,10 @@ private fun WidgetCustomizeDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onSave(draft) },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = theme.primary,
-                    contentColor = NexusTokens.onAccent(theme)
-                )
-            ) { Text("Save") }
+            NexusPrimaryButton(
+                text = "Save",
+                onClick = { onSave(draft) }
+            )
         }
     )
 }
@@ -494,6 +487,7 @@ private fun WeatherConfigDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         containerColor = NexusTokens.panelBackground(theme, 0.96f),
         titleContentColor = theme.textPrimary,
         textContentColor = theme.textSecondary,
@@ -529,7 +523,8 @@ private fun WeatherConfigDialog(
             TextButton(onClick = onDismiss) { Text("Cancel", color = theme.textSecondary) }
         },
         confirmButton = {
-            Button(
+            NexusPrimaryButton(
+                text = "Save",
                 onClick = {
                     val lat = latText.toDoubleOrNull()
                     val lon = lonText.toDoubleOrNull()
@@ -538,15 +533,8 @@ private fun WeatherConfigDialog(
                     } else {
                         onSave(WeatherLocationConfig())
                     }
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = theme.primary,
-                    contentColor = NexusTokens.onAccent(theme)
-                )
-            ) {
-                Text("Save")
-            }
+                }
+            )
         }
     )
 }

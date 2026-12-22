@@ -88,11 +88,18 @@ object OemCompatibilityHelper {
     fun createNotificationAccessIntent(): Intent =
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
 
-    /** Opens Write Settings permission screen scoped to this package. */
+    /** Opens Write Settings permission screen scoped to this package (resolved dynamically). */
     fun createWriteSettingsIntent(context: Context): Intent =
         Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
             data = Uri.fromParts("package", context.packageName, null)
         }
+
+    /** Fallback chain when package-scoped Modify System Settings is unavailable on OEM/ColorOS builds. */
+    fun createWriteSettingsFallbacks(context: Context): List<Intent> = listOf(
+        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS),
+        createAppDetailsIntent(context),
+        Intent(Settings.ACTION_SETTINGS)
+    )
 
     /**
      * Opens the best available Home role/selector intent. Uses RoleManager when available and not

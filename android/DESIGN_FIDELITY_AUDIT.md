@@ -38,9 +38,32 @@ Target implementation: native Android Jetpack Compose (`android/`, `com.nexus.la
 - ColorOS 17 compatibility preserved untouched: `OemCompatibilityHelper`, `DeviceDiagnostics`, `DiagnosticsSettingsSection`, `onNewIntent()`, `smallestScreenSize`, `WallpaperManager` policy guards, `displayCutoutPadding()` on all 9 screen/overlay roots, runtime SDK detection without hardcoding API assumptions, and zero privileged/hidden APIs.
 - Blur effects stay strictly bounded (`API 31+` check via `ResolvedAppearance.supportsRuntimeBlur`) with translucent surface fallbacks for older SDKs and sustained performance on **OPPO Reno 15 F 5G (ARM64, 8 GB RAM)**.
 
-## 5. Unresolved Differences / Notes
+## 5. React-to-Compose Component Migration Matrix
 
-- **Font bundling**: The web demo loads `Plus Jakarta Sans` and `JetBrains Mono` from Google Fonts. The Android project uses system `FontFamily.SansSerif` and `FontFamily.Monospace` fallbacks to avoid adding unverified font binaries or new Gradle dependencies. Bundle `.ttf` assets under `res/font/` if exact glyph shapes are desired later.
-- **App icons**: The demo uses custom tinted vector tiles (`AppGlyph`). The real Android launcher renders genuine installed app icons from `PackageManager`, styled in matching `(iconSize * 0.30f).dp` rounded glass containers with hairline borders.
-- **Home screen ambient wallpaper**: In the demo, *Obsidian Ridges* is a static high-resolution generated image; on Android, wallpapers come from the system `WallpaperManager` / Wallpaper Engine presets & user Photo Picker selections.
-- **Build & device verification**: This web container does **not** include JDK, Gradle, Kotlin compiler, Android SDK, or `adb`. `./gradlew clean` and `./gradlew assembleDebug` could not be executed here, and live Android device/emulator screenshots must be captured manually after building in Android Studio.
+| Component | React Implementation | Compose Implementation | Style Mapping | Animation Mapping | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Home Screen Shell | `PhoneLauncher.tsx` hero clock, search pill (`/`), 3-col widget strip, page dots, gesture bar | `HomeScreen.kt` `HeroClockHomePage`, `WidgetBoard`, `FavoritesHomePage` | `displayLarge 62sp`, `SearchCornerRadius 24dp`, `widgetSurface`, `wallpaperDimOverlay(0.16f)` | `HorizontalPager` + `AnimatedVisibility` bottom toast/sheets | Preserves real `AppWidgetHost` + live weather/media/calendar telemetry |
+| Floating Status Bar | `PhoneLauncher.tsx` dual glass top pills | `FloatingStatusBar.kt` left/right glass islands | `StatusCornerRadius 20dp`, `glassSurface`, `borderColor` | Stateful badge update on resume & notification changes | Left opens Notifications; right opens Control Center |
+| Floating Dock | `PhoneLauncher.tsx` glass dock + circular accent drawer button | `FloatingDock.kt` reorderable icon bar + drawer trigger | `DockCornerRadius 28dp`, `dockSurface`, `DrawerTriggerBgAlpha 0.16f` | Spring scale press & drag reorder (`MotionEngine`) | Long-press drag reorder & Phase 4 presets preserved |
+| App Drawer | `AppDrawerOverlay.tsx` slide-up backdrop, `/` search, `10dp` tabs, Recent divider | `AppDrawerOverlay.kt` | `drawerBackground`, `innerCardFill`, `activeTileFill/Border` | `MotionEngine.drawerEnter/Exit` (`260ms`, `CubicBezier(0.16, 1, 0.3, 1)`) | Genuine `PackageManager` icons + Smart Search + Vietnamese matcher |
+| Control Center | `ControlCenterOverlay.tsx` floating glass sheet (`30dp`), 2×2 tiles, sliders, theme bar, footer | `ControlCenterSheet.kt` `ControlCenterOverlay` | `PanelCornerRadius 30dp`, `panelBackground(0.91f)`, `NexusSlider` | `MotionEngine.panelEnter/Exit` (`220ms`, `CubicBezier(0.16, 1, 0.3, 1)`) | Real `AudioManager` + `WRITE_SETTINGS`-aware Brightness + System Dashboard |
+| Notification Center | `NotificationOverlay.tsx` floating glass panel + consent CTA | `NotificationCenterOverlay.kt` | `panelBackground`, `innerCardFill`, `NexusPrimaryButton` | `MotionEngine.panelEnter/Exit` | Volatile RAM-only `NotificationListenerService` + ColorOS guidance |
+| Settings & Privacy | `WorkspaceSettings.tsx` 13 categories, `ToggleRow` (`40x24`), `12dp` CTAs | `SettingsCenterOverlay.kt`, `SettingsComponents.kt`, `ModifySystemSettingsCard.kt` | `NexusSwitch` (`40×24dp`, `16dp` thumb), `NexusPrimaryButton`, `NexusSecondaryButton` | `animateColorAsState` / `animateDpAsState` (`160ms`), `overlayEnter/Exit` | Adds live Theme Gallery, HEX/RGB editor, SAF backup, Diagnostics, `WRITE_SETTINGS` |
+| Modals & Dialogs | Glass rounded modals with dark scrim & `12dp` primary CTAs | `WidgetBoard.kt`, `WallpaperEngineSheet.kt`, `MotionGestureBackupSections.kt` | `24dp` corner radius, `panelBackground(0.96f)`, `innerCardFill`, `NexusSwitch` | `AlertDialog` scrim + reactive Compose state | Replaces bulky Material 3 `Switch`/`Button`/`elevatedSurface` defaults |
+
+## 6. `WRITE_SETTINGS` (Modify System Settings) Root Cause & Fix Summary
+
+- **Root cause**: `android/app/src/main/AndroidManifest.xml` omitted `<uses-permission android:name="android.permission.WRITE_SETTINGS" />`. Because Android's `PackageManager` and OPPO ColorOS 17 *Special App Access → Modify system settings* filter exclusively for apps declaring `WRITE_SETTINGS`, neither the debug (`com.nexus.launcher.debug`) nor release (`com.nexus.launcher`) APK appeared in the system permission list.
+- **Lifecycle & OEM hardening**:
+  - Declared `<uses-permission android:name="android.permission.WRITE_SETTINGS" />` at manifest top level (merged into all variants).
+  - Created `WriteSettingsPermissionManager.kt` (`core/permissions/`) with 5 explicit states (`NOT_REQUIRED`, `NOT_GRANTED`, `REQUESTING`, `GRANTED`, `UNAVAILABLE`), dynamic `context.packageName` lookup, `850ms` duplicate-launch debounce, and a 4-step fallback intent chain (`ACTION_MANAGE_WRITE_SETTINGS + package:` → unscoped `ACTION_MANAGE_WRITE_SETTINGS` → `ACTION_APPLICATION_DETAILS_SETTINGS` → `ACTION_SETTINGS`).
+  - Wired `ActivityResultContracts.StartActivityForResult()` and `Lifecycle.Event.ON_RESUME` in `MainActivity.kt` so returning from Settings always refreshes `Settings.System.canWrite(context)` live without caching stale grants.
+  - Audited every `Settings.System` call in `SystemStatusRepository.kt`: guarded `putInt(SCREEN_BRIGHTNESS_MODE / SCREEN_BRIGHTNESS)` behind `canWrite()` and explicit `SecurityException` handling, and ensured Control Center slider drags without permission smoothly adjust launcher window brightness without looping Settings prompts.
+  - Reconstructed `ModifySystemSettingsCard.kt` in the React demo style inside `PrivacyPermissionsSection` and `DiagnosticsSettingsSection`, plus updated the Control Center Brightness badge.
+
+## 7. Unresolved Differences / Verification Status
+
+- **Font bundling**: The web demo loads `Plus Jakarta Sans` and `JetBrains Mono` from Google Fonts; Android uses system `FontFamily.SansSerif` / `FontFamily.Monospace` fallbacks to avoid adding unverified font binaries or new dependencies.
+- **App icons & wallpaper**: Android renders live `PackageManager` icons inside `(iconSize * 0.30f).dp` rounded containers and real `WallpaperManager` / Photo Picker wallpapers.
+- **Build & device verification**: This web container does **not** include JDK, Gradle, Kotlin compiler, Android SDK, or `adb`. Native `./gradlew assembleDebug` / `assembleRelease` compilation and physical testing on **OPPO Reno 15 F 5G (ColorOS 17)** remain pending manual execution in Android Studio / on-device.
+

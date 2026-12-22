@@ -26,12 +26,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -44,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.LauncherNotificationItem
 import com.nexus.launcher.core.data.NotificationFeedState
 import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusPrimaryButton
+import com.nexus.launcher.core.design.NexusSecondaryButton
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
@@ -188,20 +187,11 @@ fun NotificationCenterOverlay(
                             color = theme.textSecondary,
                             textAlign = TextAlign.Center
                         )
-                        Button(
+                        NexusPrimaryButton(
+                            text = "Open Notification Access Settings",
                             onClick = onOpenPermissionSettings,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = theme.primary,
-                                contentColor = NexusTokens.onAccent(theme)
-                            )
-                        ) {
-                            Text(
-                                text = "Open Notification Access Settings",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 } else {
                     // Compact privacy toggles when access is granted
@@ -266,9 +256,11 @@ fun NotificationCenterOverlay(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = theme.textSecondary
                                 )
-                                OutlinedButton(onClick = onOpenPermissionSettings, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Review Notification Access")
-                                }
+                                NexusSecondaryButton(
+                                    text = "Review Notification Access",
+                                    onClick = onOpenPermissionSettings,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                         feed.items.isEmpty() -> {

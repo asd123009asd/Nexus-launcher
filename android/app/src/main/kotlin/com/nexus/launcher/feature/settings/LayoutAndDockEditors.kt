@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +24,8 @@ import com.nexus.launcher.core.data.DockBackgroundStyle
 import com.nexus.launcher.core.data.DockPosition
 import com.nexus.launcher.core.data.DockPreset
 import com.nexus.launcher.core.data.HomeLayoutConfig
+import com.nexus.launcher.core.design.NexusSecondaryButton
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -63,8 +62,8 @@ fun HomeLayoutEditorSection(
                                 modifier = Modifier
                                     .size((layout.iconSizeDp * 0.42f).dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(theme.elevatedSurface)
-                                    .border(1.dp, theme.border, RoundedCornerShape(8.dp))
+                                    .background(NexusTokens.innerCardFill(theme))
+                                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(8.dp))
                             )
                         }
                     }
@@ -113,16 +112,11 @@ fun HomeLayoutEditorSection(
                     )
                 }
             }
-            Button(
+            NexusSecondaryButton(
+                text = "Restore Default Layout",
                 onClick = onRestoreDefaults,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = theme.elevatedSurface,
-                    contentColor = theme.textPrimary
-                ),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Restore Default Layout")
-            }
+            )
         }
     }
 }
@@ -175,8 +169,8 @@ fun DockEditorSection(
                             modifier = Modifier
                                 .size((config.iconSizeDp * 0.82f).dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (idx == 4) theme.primary.copy(alpha = 0.25f) else theme.elevatedSurface)
-                                .border(1.dp, if (idx == 4) theme.primary.copy(alpha = 0.5f) else theme.border, RoundedCornerShape(12.dp))
+                                .background(if (idx == 4) NexusTokens.activeTileFill(theme) else NexusTokens.innerCardFill(theme))
+                                .border(1.dp, if (idx == 4) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme), RoundedCornerShape(12.dp))
                         )
                     }
                 }

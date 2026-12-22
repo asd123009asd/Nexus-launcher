@@ -100,6 +100,10 @@ class MainActivity : ComponentActivity() {
                 contract = ActivityResultContracts.OpenDocument()
             ) { uri -> if (uri != null) viewModel.importThemeFromUri(uri) }
 
+            val writeSettingsLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) { viewModel.refreshWriteSettingsPermission(fromResume = true) }
+
             val widgetConfigureLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
             ) { result ->
@@ -185,12 +189,11 @@ class MainActivity : ComponentActivity() {
                         }
                         Lifecycle.Event.ON_RESUME -> {
                             viewModel.refreshDefaultStatus()
-                            viewModel.refreshSystemStatus()
+                            viewModel.refreshWriteSettingsPermission(fromResume = true)
                             viewModel.refreshCalendar()
                             viewModel.refreshMedia()
                             viewModel.refreshNotifications()
                             viewModel.refreshContactsPermission()
-                            viewModel.refreshDiagnostics()
                         }
                         else -> Unit
                     }
@@ -281,12 +284,12 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onOpenWriteSettings = {
-                        OemCompatibilityHelper.launchIntentWithFallback(
-                            context = this,
-                            primary = OemCompatibilityHelper.createWriteSettingsIntent(this),
-                            fallbacks = listOf(OemCompatibilityHelper.createAppDetailsIntent(this), Intent(Settings.ACTION_SETTINGS)),
-                            onError = viewModel::showMessage
-                        )
+                        viewModel.requestWriteSettingsPermission(this@MainActivity) { intent ->
+                            writeSettingsLauncher.launch(intent)
+                        }
+                    },
+                    onRecheckWriteSettings = {
+                        viewModel.refreshWriteSettingsPermission(fromResume = false)
                     },
                     onOpenSystemSettings = {
                         OemCompatibilityHelper.launchIntentWithFallback(

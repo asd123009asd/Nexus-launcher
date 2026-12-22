@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Optional special app access: lets the Control Center brightness slider adjust system screen brightness when user-granted. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Optional: requested at runtime only when user explicitly enables Contacts in Smart Search. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />

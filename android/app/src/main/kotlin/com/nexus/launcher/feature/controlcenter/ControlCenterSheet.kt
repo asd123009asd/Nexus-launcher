@@ -67,6 +67,8 @@ import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.design.ResolvedAppearance
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
+import com.nexus.launcher.core.permissions.WriteSettingsPermissionState
+import com.nexus.launcher.core.permissions.WriteSettingsPermissionUiState
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import com.nexus.launcher.core.theme.ThemeMode
 import java.util.Locale
@@ -85,6 +87,7 @@ import kotlin.math.roundToInt
 fun ControlCenterOverlay(
     visible: Boolean,
     status: DeviceStatus,
+    writeSettingsState: WriteSettingsPermissionUiState = WriteSettingsPermissionUiState(),
     desktopSettings: DesktopExperienceSettings,
     onClose: () -> Unit,
     onToggleExpanded: () -> Unit,
@@ -298,7 +301,14 @@ fun ControlCenterOverlay(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val displayedBrightness = if (desktopSettings.windowBrightness < 0f) 0.7f else desktopSettings.windowBrightness
+                    val canWriteSystem = writeSettingsState.isGranted || status.canWriteSystemSettings
+                    val displayedBrightness = when {
+                        canWriteSystem && desktopSettings.windowBrightness < 0f ->
+                            status.systemBrightnessNormalized ?: 0.7f
+                        desktopSettings.windowBrightness >= 0f ->
+                            desktopSettings.windowBrightness
+                        else -> status.systemBrightnessNormalized ?: 0.7f
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -310,17 +320,27 @@ fun ControlCenterOverlay(
                         ) {
                             Icon(Icons.Rounded.Brightness6, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(15.dp))
                             Text(
-                                text = if (status.canWriteSystemSettings) "Brightness" else "Launcher brightness",
+                                text = if (canWriteSystem) "Brightness" else "Launcher brightness",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = theme.textPrimary
                             )
                         }
-                        if (!status.canWriteSystemSettings) {
+                        if (!canWriteSystem) {
+                            val chipLabel = when (writeSettingsState.state) {
+                                WriteSettingsPermissionState.REQUESTING -> "Opening…"
+                                WriteSettingsPermissionState.UNAVAILABLE -> "Retry access"
+                                else -> "System access"
+                            }
                             Text(
-                                text = "System access",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = chipLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = theme.primary,
-                                modifier = Modifier.clickable(onClick = onOpenWriteSettings)
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(NexusTokens.ChipCornerRadius))
+                                    .background(NexusTokens.activeTileFill(theme))
+                                    .border(1.dp, NexusTokens.activeTileBorder(theme), RoundedCornerShape(NexusTokens.ChipCornerRadius))
+                                    .clickable(onClick = onOpenWriteSettings)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         } else {
                             Text(

@@ -1,6 +1,8 @@
 package com.nexus.launcher.feature.home
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
@@ -44,9 +46,11 @@ import com.nexus.launcher.core.data.WallpaperPresetId
 import com.nexus.launcher.core.data.WallpaperTarget
 import com.nexus.launcher.core.data.WeatherLocationConfig
 import com.nexus.launcher.core.data.WeatherUiState
+import com.nexus.launcher.core.data.SystemStatusRepository
 import com.nexus.launcher.core.design.ResolvedAppearance
 import com.nexus.launcher.core.motion.AnimationPreset
 import com.nexus.launcher.core.motion.MotionConfig
+import com.nexus.launcher.core.permissions.WriteSettingsPermissionUiState
 import com.nexus.launcher.core.plugins.NexusPluginSnapshot
 import com.nexus.launcher.core.theme.NexusThemeSpec
 import com.nexus.launcher.core.theme.SavedCustomTheme
@@ -114,7 +118,8 @@ data class HomeUiState(
     val automationPreviewEval: AutomationEvaluation = AutomationEvaluation(),
     val hasContactsPermission: Boolean = false,
     // ColorOS / OEM Compatibility & Runtime Diagnostics
-    val diagnostics: DeviceDiagnosticsReport = DeviceDiagnosticsReport()
+    val diagnostics: DeviceDiagnosticsReport = DeviceDiagnosticsReport(),
+    val writeSettingsState: WriteSettingsPermissionUiState = WriteSettingsPermissionUiState()
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -136,6 +141,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val desktopModeManager = nexusApp.desktopModeManager
     private val pluginManager = nexusApp.pluginManager
     private val automationEngine = nexusApp.automationEngine
+    private val writeSettingsManager = nexusApp.writeSettingsPermissionManager
     val appWidgetHostManager = nexusApp.appWidgetHostManager
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -158,6 +164,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         refreshCalendar()
         refreshMedia()
         refreshContactsPermission()
+        refreshWriteSettingsPermission(fromResume = false)
         refreshDiagnostics()
         observeSettings()
         observePhase3Settings()
@@ -235,6 +242,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             pluginManager.snapshots.collectLatest { snaps ->
                 _uiState.update { it.copy(plugins = snaps) }
+            }
+        }
+        viewModelScope.launch {
+            writeSettingsManager.state.collectLatest { ws ->
+                _uiState.update { it.copy(writeSettingsState = ws) }
             }
         }
     }
@@ -333,6 +345,32 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshDiagnostics() {
         _uiState.update {
             it.copy(diagnostics = DeviceDiagnosticsCollector.collect(getApplication(), nexusApp))
+        }
+    }
+
+    fun refreshWriteSettingsPermission(fromResume: Boolean = false) {
+        val ws = writeSettingsManager.refresh(fromResume = fromResume)
+        if (ws.isGranted && _uiState.value.desktopSettings.windowBrightness >= 0f) {
+            viewModelScope.launch { phase3Prefs.setWindowBrightness(-1f) }
+        }
+        refreshSystemStatus()
+        refreshDiagnostics()
+    }
+
+    fun requestWriteSettingsPermission(
+        hostContext: Context,
+        launchWithActivityResult: ((Intent) -> Unit)? = null
+    ) {
+        val outcome = writeSettingsManager.openSettings(
+            hostContext = hostContext,
+            launchWithActivityResult = launchWithActivityResult
+        )
+        if (!outcome.launched && outcome.errorMessage != null) {
+            _uiState.update { it.copy(errorMessage = outcome.errorMessage) }
+        } else if (outcome.launched && outcome.usedFallback) {
+            _uiState.update {
+                it.copy(infoMessage = "Opened OEM settings fallback. Select NEXUS Launcher under Modify system settings.")
+            }
         }
     }
 
@@ -534,8 +572,35 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setBrightness(normalized: Float) {
         val clamped = normalized.coerceIn(0.08f, 1f)
-        statusRepository.trySetSystemBrightness(clamped)
-        viewModelScope.launch { phase3Prefs.setWindowBrightness(clamped) }
+        val ws = writeSettingsManager.refresh(fromResume = false)
+        if (!ws.isGranted) {
+            // Smooth window-only fallback without triggering repeated Settings navigation prompts.
+            viewModelScope.launch { phase3Prefs.setWindowBrightness(clamped) }
+            return
+        }
+        when (val result = statusRepository.setSystemBrightness(clamped)) {
+            is SystemStatusRepository.SystemBrightnessWriteResult.Success -> {
+                viewModelScope.launch { phase3Prefs.setWindowBrightness(-1f) }
+                refreshSystemStatus()
+            }
+            is SystemStatusRepository.SystemBrightnessWriteResult.MissingPermission -> {
+                writeSettingsManager.refresh(fromResume = false)
+                viewModelScope.launch { phase3Prefs.setWindowBrightness(clamped) }
+            }
+            is SystemStatusRepository.SystemBrightnessWriteResult.SecurityDenied -> {
+                writeSettingsManager.refresh(fromResume = false)
+                viewModelScope.launch { phase3Prefs.setWindowBrightness(clamped) }
+                _uiState.update {
+                    it.copy(errorMessage = "${result.message} Falling back to launcher brightness.")
+                }
+            }
+            is SystemStatusRepository.SystemBrightnessWriteResult.Failed -> {
+                viewModelScope.launch { phase3Prefs.setWindowBrightness(clamped) }
+                _uiState.update {
+                    it.copy(infoMessage = "${result.message} Adjusted launcher brightness instead.")
+                }
+            }
+        }
     }
 
     fun setMediaVolume(value: Int) {

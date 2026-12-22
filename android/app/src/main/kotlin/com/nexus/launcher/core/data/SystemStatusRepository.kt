@@ -38,6 +38,7 @@ data class DeviceStatus(
     val mediaVolume: Int = 0,
     val mediaMaxVolume: Int = 15,
     val canWriteSystemSettings: Boolean = false,
+    val systemBrightnessNormalized: Float? = null,
     // Phase 5 additional real Android-exposed telemetry (never fabricated)
     val manufacturer: String = Build.MANUFACTURER ?: "Unknown",
     val sdkInt: Int = Build.VERSION.SDK_INT,
@@ -153,6 +154,14 @@ class SystemStatusRepository(private val context: Context) {
         val volume = audio?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
         val maxVolume = (audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1)
 
+        val canWrite = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            runCatching { Settings.System.canWrite(context) }.getOrDefault(false)
+
+        val systemBrightnessNorm = runCatching {
+            val raw = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS)
+            (raw / 255f).coerceIn(0.08f, 1f)
+        }.getOrNull()
+
         return DeviceStatus(
             batteryPercent = percent,
             isCharging = charging,
@@ -167,7 +176,8 @@ class SystemStatusRepository(private val context: Context) {
             autoRotateOn = autoRotateOn,
             mediaVolume = volume,
             mediaMaxVolume = maxVolume,
-            canWriteSystemSettings = Settings.System.canWrite(context),
+            canWriteSystemSettings = canWrite,
+            systemBrightnessNormalized = systemBrightnessNorm,
             kernelVersion = cachedKernelVersion,
             batteryPluggedSource = pluggedSource,
             batteryHealth = healthLabel,
@@ -190,10 +200,21 @@ class SystemStatusRepository(private val context: Context) {
         }
     }
 
-    fun trySetSystemBrightness(normalized: Float): Boolean {
-        if (!Settings.System.canWrite(context)) return false
-        val value = (normalized.coerceIn(0.05f, 1f) * 255f).toInt()
-        return runCatching {
+    sealed interface SystemBrightnessWriteResult {
+        data class Success(val brightness255: Int) : SystemBrightnessWriteResult
+        data object MissingPermission : SystemBrightnessWriteResult
+        data class SecurityDenied(val message: String) : SystemBrightnessWriteResult
+        data class Failed(val message: String) : SystemBrightnessWriteResult
+    }
+
+    fun setSystemBrightness(normalized: Float): SystemBrightnessWriteResult {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !runCatching { Settings.System.canWrite(context) }.getOrDefault(false)
+        ) {
+            return SystemBrightnessWriteResult.MissingPermission
+        }
+        val value = (normalized.coerceIn(0.05f, 1f) * 255f).toInt().coerceIn(13, 255)
+        return try {
             Settings.System.putInt(
                 context.contentResolver,
                 Settings.System.SCREEN_BRIGHTNESS_MODE,
@@ -204,9 +225,20 @@ class SystemStatusRepository(private val context: Context) {
                 Settings.System.SCREEN_BRIGHTNESS,
                 value
             )
-            true
-        }.getOrDefault(false)
+            SystemBrightnessWriteResult.Success(value)
+        } catch (sec: SecurityException) {
+            SystemBrightnessWriteResult.SecurityDenied(
+                sec.message ?: "System rejected brightness modification."
+            )
+        } catch (err: Exception) {
+            SystemBrightnessWriteResult.Failed(
+                err.message ?: "Unable to update system brightness."
+            )
+        }
     }
+
+    fun trySetSystemBrightness(normalized: Float): Boolean =
+        setSystemBrightness(normalized) is SystemBrightnessWriteResult.Success
 
     fun createInternetPanelIntent(): Intent =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -221,6 +253,6 @@ class SystemStatusRepository(private val context: Context) {
     fun createBatterySettingsIntent(): Intent = Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
     fun createWriteSettingsPermissionIntent(): Intent =
         Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-            data = Uri.parse("package:${context.packageName}")
+            data = Uri.fromParts("package", context.packageName, null)
         }
 }

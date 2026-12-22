@@ -8,10 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,7 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.LauncherSettings
 import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusPrimaryButton
 import com.nexus.launcher.core.design.NexusSlider
+import com.nexus.launcher.core.design.NexusSwitch
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import kotlin.math.roundToInt
@@ -73,16 +72,10 @@ fun HomeEditSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = onDone,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = theme.primary,
-                        contentColor = NexusTokens.onAccent(theme)
-                    )
-                ) {
-                    Text("Done", style = MaterialTheme.typography.labelLarge)
-                }
+                NexusPrimaryButton(
+                    text = "Done",
+                    onClick = onDone
+                )
                 NexusCloseButton(onClick = onDone, contentDescription = "Close editor")
             }
         }
@@ -119,9 +112,10 @@ fun HomeEditSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Dock labels", style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
-            Switch(
+            NexusSwitch(
                 checked = settings.showDockLabels,
-                onCheckedChange = { onUpdateDockStyle(null, null, null, null, null, it) }
+                onCheckedChange = { onUpdateDockStyle(null, null, null, null, null, it) },
+                contentDescriptionLabel = "Dock labels"
             )
         }
 
@@ -131,9 +125,10 @@ fun HomeEditSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Drawer 5 columns", style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
-            Switch(
+            NexusSwitch(
                 checked = settings.drawerColumns == 5,
-                onCheckedChange = { onUpdateDrawerLayout(if (it) 5 else 4, null, null) }
+                onCheckedChange = { onUpdateDrawerLayout(if (it) 5 else 4, null, null) },
+                contentDescriptionLabel = "Drawer 5 columns"
             )
         }
 
@@ -143,9 +138,10 @@ fun HomeEditSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Drawer labels", style = MaterialTheme.typography.bodyMedium, color = theme.textPrimary)
-            Switch(
+            NexusSwitch(
                 checked = settings.showDrawerLabels,
-                onCheckedChange = { onUpdateDrawerLayout(null, null, it) }
+                onCheckedChange = { onUpdateDrawerLayout(null, null, it) },
+                contentDescriptionLabel = "Drawer labels"
             )
         }
     }

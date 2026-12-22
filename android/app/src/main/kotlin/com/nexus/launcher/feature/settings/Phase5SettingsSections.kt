@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +24,10 @@ import com.nexus.launcher.core.data.AutomationRule
 import com.nexus.launcher.core.data.AutomationTriggerType
 import com.nexus.launcher.core.data.FloatingUtilitiesConfig
 import com.nexus.launcher.core.data.PrivacyControlsConfig
+import com.nexus.launcher.core.design.NexusPrimaryButton
+import com.nexus.launcher.core.design.NexusSecondaryButton
+import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.permissions.WriteSettingsPermissionUiState
 import com.nexus.launcher.core.plugins.NexusPluginSnapshot
 import com.nexus.launcher.core.plugins.NexusPluginState
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
@@ -52,8 +54,8 @@ fun PluginsSettingsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(theme.elevatedSurface)
-                    .border(1.dp, theme.border, RoundedCornerShape(14.dp))
+                    .background(NexusTokens.innerCardFill(theme))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(14.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -124,27 +126,25 @@ fun AutomationSettingsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(
+            NexusSecondaryButton(
+                text = if (showPreview) "Hide Preview" else "Preview Rules",
                 onClick = { showPreview = !showPreview },
                 modifier = Modifier.weight(1f)
-            ) {
-                Text(if (showPreview) "Hide Preview" else "Preview Rules")
-            }
-            Button(
+            )
+            NexusPrimaryButton(
+                text = "Evaluate Now",
                 onClick = onRunNow,
                 enabled = automationEnabled,
                 modifier = Modifier.weight(1f)
-            ) {
-                Text("Evaluate Now")
-            }
+            )
         }
         if (showPreview) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(theme.elevatedSurface)
-                    .border(1.dp, theme.border, RoundedCornerShape(12.dp))
+                    .background(NexusTokens.innerCardFill(theme))
+                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(12.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -237,12 +237,23 @@ fun PrivacyPermissionsSection(
     hasNotificationAccess: Boolean,
     hasContactsPermission: Boolean,
     hasCalendarPermission: Boolean,
+    writeSettingsState: WriteSettingsPermissionUiState = WriteSettingsPermissionUiState(),
     onChange: (PrivacyControlsConfig) -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onRequestContactsPermission: () -> Unit,
-    onRequestCalendarPermission: () -> Unit
+    onRequestCalendarPermission: () -> Unit,
+    onOpenWriteSettings: () -> Unit = {},
+    onRecheckWriteSettings: () -> Unit = {},
+    onOpenAppDetails: () -> Unit = {}
 ) {
     val theme = LocalNexusThemeSpec.current
+    ModifySystemSettingsCard(
+        permissionState = writeSettingsState,
+        onGrantPermission = onOpenWriteSettings,
+        onRecheckStatus = onRecheckWriteSettings,
+        onOpenAppDetails = onOpenAppDetails
+    )
+
     SettingsSectionCard(
         title = "Privacy & Optional Integrations",
         subtitle = "No root · No hidden collection · Local-only processing"
@@ -278,18 +289,25 @@ fun PrivacyPermissionsSection(
             onCheckedChange = { onChange(privacy.copy(desktopModeEnabled = it)) }
         )
 
-        OutlinedButton(onClick = onOpenNotificationAccess, modifier = Modifier.fillMaxWidth()) {
-            Text(if (hasNotificationAccess) "Manage Notification Access (Granted)" else "Grant Notification Access")
-        }
+        NexusSecondaryButton(
+            text = if (hasNotificationAccess) "Manage Notification Access (Granted)" else "Grant Notification Access",
+            onClick = onOpenNotificationAccess,
+            accentHighlight = hasNotificationAccess,
+            modifier = Modifier.fillMaxWidth()
+        )
         if (!hasContactsPermission) {
-            OutlinedButton(onClick = onRequestContactsPermission, modifier = Modifier.fillMaxWidth()) {
-                Text("Grant Optional Contacts Permission")
-            }
+            NexusSecondaryButton(
+                text = "Grant Optional Contacts Permission",
+                onClick = onRequestContactsPermission,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         if (!hasCalendarPermission) {
-            OutlinedButton(onClick = onRequestCalendarPermission, modifier = Modifier.fillMaxWidth()) {
-                Text("Grant Optional Calendar Permission")
-            }
+            NexusSecondaryButton(
+                text = "Grant Optional Calendar Permission",
+                onClick = onRequestCalendarPermission,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         Text(

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.MediaPlaybackState
 import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusPrimaryButton
 import com.nexus.launcher.core.design.NexusSlider
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
@@ -116,9 +116,11 @@ fun MediaCenterOverlay(
                             style = MaterialTheme.typography.bodyMedium,
                             color = theme.textSecondary
                         )
-                        Button(onClick = onRequestMediaAccess, modifier = Modifier.fillMaxWidth()) {
-                            Text("Enable Notification Access")
-                        }
+                        NexusPrimaryButton(
+                            text = "Enable Notification Access",
+                            onClick = onRequestMediaAccess,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     !mediaState.hasActiveSession -> SettingsSectionCard(
@@ -149,8 +151,8 @@ fun MediaCenterOverlay(
                                 .fillMaxWidth()
                                 .height(220.dp)
                                 .clip(RoundedCornerShape(22.dp))
-                                .background(theme.elevatedSurface)
-                                .border(1.dp, theme.border, RoundedCornerShape(22.dp)),
+                                .background(NexusTokens.innerCardFill(theme))
+                                .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(22.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             if (mediaState.albumArt != null) {

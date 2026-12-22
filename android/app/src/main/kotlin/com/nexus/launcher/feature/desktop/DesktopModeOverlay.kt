@@ -24,11 +24,9 @@ import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.DesktopModeState
 import com.nexus.launcher.core.design.NexusCloseButton
+import com.nexus.launcher.core.design.NexusPrimaryButton
+import com.nexus.launcher.core.design.NexusSecondaryButton
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionEngine
@@ -128,9 +128,11 @@ fun DesktopModeOverlay(
                             onCheckedChange = onToggleAutoLaunch
                         )
                         if (desktopState.isPresentationShowing) {
-                            OutlinedButton(onClick = onStopPresentation, modifier = Modifier.fillMaxWidth()) {
-                                Text("Stop Active Desktop Shell")
-                            }
+                            NexusSecondaryButton(
+                                text = "Stop Active Desktop Shell",
+                                onClick = onStopPresentation,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
 
@@ -162,13 +164,17 @@ fun DesktopModeOverlay(
                                 )
                                 if (display.isPresentationSupported) {
                                     if (isActive) {
-                                        OutlinedButton(onClick = onStopPresentation, modifier = Modifier.fillMaxWidth()) {
-                                            Text("Close Shell on This Display")
-                                        }
+                                        NexusSecondaryButton(
+                                            text = "Close Shell on This Display",
+                                            onClick = onStopPresentation,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                     } else {
-                                        Button(onClick = { onLaunchOnDisplay(display.displayId) }, modifier = Modifier.fillMaxWidth()) {
-                                            Text("Launch Desktop Shell")
-                                        }
+                                        NexusPrimaryButton(
+                                            text = "Launch Desktop Shell",
+                                            onClick = { onLaunchOnDisplay(display.displayId) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                     }
                                 }
                             }
@@ -191,8 +197,8 @@ fun DesktopModeOverlay(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(theme.elevatedSurface)
-                                .border(1.dp, theme.border, RoundedCornerShape(12.dp))
+                                .background(NexusTokens.innerCardFill(theme))
+                                .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(12.dp))
                                 .padding(10.dp)
                         ) {
                             Text(

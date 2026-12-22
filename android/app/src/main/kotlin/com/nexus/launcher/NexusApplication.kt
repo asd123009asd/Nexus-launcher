@@ -17,6 +17,7 @@ import com.nexus.launcher.core.data.SystemStatusRepository
 import com.nexus.launcher.core.data.WallpaperRepository
 import com.nexus.launcher.core.data.WeatherRepository
 import com.nexus.launcher.core.desktop.DesktopModeManager
+import com.nexus.launcher.core.permissions.WriteSettingsPermissionManager
 import com.nexus.launcher.core.plugins.NexusPluginManager
 import com.nexus.launcher.core.widgets.AppWidgetHostManager
 
@@ -79,6 +80,9 @@ class NexusApplication : Application() {
     lateinit var automationEngine: AutomationEngine
         private set
 
+    lateinit var writeSettingsPermissionManager: WriteSettingsPermissionManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         preferences = NexusPreferences(applicationContext)
@@ -102,6 +106,7 @@ class NexusApplication : Application() {
         desktopModeManager = DesktopModeManager(applicationContext)
         pluginManager = NexusPluginManager()
         automationEngine = AutomationEngine()
+        writeSettingsPermissionManager = WriteSettingsPermissionManager(applicationContext)
     }
 
     override fun onTrimMemory(level: Int) {

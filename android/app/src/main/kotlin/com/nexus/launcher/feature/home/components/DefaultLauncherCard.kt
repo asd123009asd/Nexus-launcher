@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.R
 import com.nexus.launcher.core.design.LocalNexusAppearance
+import com.nexus.launcher.core.design.NexusPrimaryButton
 import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 
@@ -64,19 +63,10 @@ fun DefaultLauncherCard(
                     color = theme.textSecondary
                 )
             }
-            Button(
-                onClick = onSetDefault,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = theme.primary,
-                    contentColor = NexusTokens.onAccent(theme)
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.set_default_action),
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+            NexusPrimaryButton(
+                text = stringResource(R.string.set_default_action),
+                onClick = onSetDefault
+            )
         }
     }
 }

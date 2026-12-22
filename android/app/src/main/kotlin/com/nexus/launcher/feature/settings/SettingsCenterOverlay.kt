@@ -71,6 +71,7 @@ import com.nexus.launcher.core.design.ResolvedAppearance
 import com.nexus.launcher.core.motion.LocalNexusMotion
 import com.nexus.launcher.core.motion.MotionConfig
 import com.nexus.launcher.core.motion.MotionEngine
+import com.nexus.launcher.core.permissions.WriteSettingsPermissionUiState
 import com.nexus.launcher.core.plugins.NexusPluginSnapshot
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import com.nexus.launcher.core.theme.NexusThemeSpec
@@ -142,6 +143,9 @@ fun SettingsCenterOverlay(
     onDismissBackupPreview: () -> Unit,
     onResetAll: () -> Unit,
     diagnostics: DeviceDiagnosticsReport = DeviceDiagnosticsReport(),
+    writeSettingsState: WriteSettingsPermissionUiState = WriteSettingsPermissionUiState(),
+    onOpenWriteSettings: () -> Unit = {},
+    onRecheckWriteSettings: () -> Unit = {},
     onRefreshDiagnostics: () -> Unit = {},
     onSetDefaultLauncher: () -> Unit = {},
     onOpenAppDetails: () -> Unit = {},
@@ -366,14 +370,21 @@ fun SettingsCenterOverlay(
                             hasNotificationAccess = hasNotificationAccess,
                             hasContactsPermission = hasContactsPermission,
                             hasCalendarPermission = hasCalendarPermission,
+                            writeSettingsState = writeSettingsState,
                             onChange = onUpdatePrivacyControls,
                             onOpenNotificationAccess = onOpenNotificationAccess,
                             onRequestContactsPermission = onRequestContactsPermission,
-                            onRequestCalendarPermission = onRequestCalendarPermission
+                            onRequestCalendarPermission = onRequestCalendarPermission,
+                            onOpenWriteSettings = onOpenWriteSettings,
+                            onRecheckWriteSettings = onRecheckWriteSettings,
+                            onOpenAppDetails = onOpenAppDetails
                         )
                         SettingsCategory.DIAGNOSTICS -> DiagnosticsSettingsSection(
                             report = diagnostics,
+                            writeSettingsState = writeSettingsState,
                             onRefresh = onRefreshDiagnostics,
+                            onOpenWriteSettings = onOpenWriteSettings,
+                            onRecheckWriteSettings = onRecheckWriteSettings,
                             onOpenHomeSettings = onSetDefaultLauncher,
                             onOpenAppDetails = onOpenAppDetails,
                             onOpenBatterySettings = onOpenBatterySettings,
