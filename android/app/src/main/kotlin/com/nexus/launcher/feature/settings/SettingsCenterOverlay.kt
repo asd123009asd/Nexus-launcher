@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +53,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.nexus.launcher.core.data.AutomationEvaluation
 import com.nexus.launcher.BuildConfig
+import com.nexus.launcher.core.data.AutomationEvaluation
 import com.nexus.launcher.core.data.BackupPreview
 import com.nexus.launcher.core.data.DeviceDiagnosticsReport
 import com.nexus.launcher.core.data.DockAdvancedConfig
@@ -97,61 +98,71 @@ enum class SettingsCategory(
     ABOUT("About", "nexus android coloros oppo reno phase 6 version", Icons.Rounded.Info)
 }
 
+@Immutable
+data class SettingsCenterData(
+    val phase4: Phase4Settings,
+    val phase5: Phase5Settings,
+    val plugins: List<NexusPluginSnapshot>,
+    val automationLiveEval: AutomationEvaluation,
+    val automationPreviewEval: AutomationEvaluation,
+    val hasNotificationAccess: Boolean,
+    val hasContactsPermission: Boolean,
+    val hasCalendarPermission: Boolean,
+    val showDockLabels: Boolean,
+    val extractedPalette: ExtractedPalette?,
+    val installedApps: List<LaunchableApp>,
+    val pendingBackup: BackupPreview?,
+    val diagnostics: DeviceDiagnosticsReport = DeviceDiagnosticsReport(),
+    val writeSettingsState: WriteSettingsPermissionUiState = WriteSettingsPermissionUiState()
+)
+
+@Immutable
+data class SettingsCenterActions(
+    val onSelectThemeMode: (ThemeMode) -> Unit,
+    val onApplyThemePreset: (NexusThemeSpec) -> Unit,
+    val onUpdateCustomThemeSpec: (NexusThemeSpec) -> Unit,
+    val onSaveCustomTheme: (String, NexusThemeSpec) -> Unit,
+    val onDeleteSavedTheme: (String) -> Unit,
+    val onApplyExtractedPalette: () -> Unit,
+    val onImportThemeJson: () -> Unit,
+    val onExportThemeJson: () -> Unit,
+    val onUpdateAppearance: (ResolvedAppearance) -> Unit,
+    val onUpdateHomeLayout: (HomeLayoutConfig) -> Unit,
+    val onRestoreDefaultLayout: () -> Unit,
+    val onUpdateDockAdvanced: (DockAdvancedConfig) -> Unit,
+    val onToggleDockLabels: (Boolean) -> Unit,
+    val onUpdateMotion: (MotionConfig) -> Unit,
+    val onUpdateGestures: (GestureConfig) -> Unit,
+    val onTogglePlugin: (String, Boolean) -> Unit,
+    val onToggleAutomationGlobal: (Boolean) -> Unit,
+    val onToggleAutomationRule: (String, Boolean) -> Unit,
+    val onEvaluateAutomationNow: () -> Unit,
+    val onUpdateFloatingUtilities: (FloatingUtilitiesConfig) -> Unit,
+    val onUpdatePrivacyControls: (PrivacyControlsConfig) -> Unit,
+    val onOpenNotificationAccess: () -> Unit,
+    val onRequestContactsPermission: () -> Unit,
+    val onRequestCalendarPermission: () -> Unit,
+    val onExportBackup: () -> Unit,
+    val onImportBackup: () -> Unit,
+    val onConfirmRestoreBackup: (BackupPreview) -> Unit,
+    val onDismissBackupPreview: () -> Unit,
+    val onResetAll: () -> Unit,
+    val onOpenWriteSettings: () -> Unit = {},
+    val onRecheckWriteSettings: () -> Unit = {},
+    val onRefreshDiagnostics: () -> Unit = {},
+    val onSetDefaultLauncher: () -> Unit = {},
+    val onOpenAppDetails: () -> Unit = {},
+    val onOpenBatterySettings: () -> Unit = {},
+    val onOpenSystemSettings: () -> Unit = {},
+    val onClose: () -> Unit
+)
+
 @Composable
 fun SettingsCenterOverlay(
     visible: Boolean,
-    phase4: Phase4Settings,
-    phase5: Phase5Settings,
-    plugins: List<NexusPluginSnapshot>,
-    automationLiveEval: AutomationEvaluation,
-    automationPreviewEval: AutomationEvaluation,
-    hasNotificationAccess: Boolean,
-    hasContactsPermission: Boolean,
-    hasCalendarPermission: Boolean,
-    showDockLabels: Boolean,
-    extractedPalette: ExtractedPalette?,
-    installedApps: List<LaunchableApp>,
-    pendingBackup: BackupPreview?,
+    data: SettingsCenterData,
+    actions: SettingsCenterActions,
     initialCategory: SettingsCategory = SettingsCategory.THEMES,
-    onSelectThemeMode: (ThemeMode) -> Unit,
-    onApplyThemePreset: (NexusThemeSpec) -> Unit,
-    onUpdateCustomThemeSpec: (NexusThemeSpec) -> Unit,
-    onSaveCustomTheme: (String, NexusThemeSpec) -> Unit,
-    onDeleteSavedTheme: (String) -> Unit,
-    onApplyExtractedPalette: () -> Unit,
-    onImportThemeJson: () -> Unit,
-    onExportThemeJson: () -> Unit,
-    onUpdateAppearance: (ResolvedAppearance) -> Unit,
-    onUpdateHomeLayout: (HomeLayoutConfig) -> Unit,
-    onRestoreDefaultLayout: () -> Unit,
-    onUpdateDockAdvanced: (DockAdvancedConfig) -> Unit,
-    onToggleDockLabels: (Boolean) -> Unit,
-    onUpdateMotion: (MotionConfig) -> Unit,
-    onUpdateGestures: (GestureConfig) -> Unit,
-    onTogglePlugin: (String, Boolean) -> Unit,
-    onToggleAutomationGlobal: (Boolean) -> Unit,
-    onToggleAutomationRule: (String, Boolean) -> Unit,
-    onEvaluateAutomationNow: () -> Unit,
-    onUpdateFloatingUtilities: (FloatingUtilitiesConfig) -> Unit,
-    onUpdatePrivacyControls: (PrivacyControlsConfig) -> Unit,
-    onOpenNotificationAccess: () -> Unit,
-    onRequestContactsPermission: () -> Unit,
-    onRequestCalendarPermission: () -> Unit,
-    onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit,
-    onConfirmRestoreBackup: (BackupPreview) -> Unit,
-    onDismissBackupPreview: () -> Unit,
-    onResetAll: () -> Unit,
-    diagnostics: DeviceDiagnosticsReport = DeviceDiagnosticsReport(),
-    writeSettingsState: WriteSettingsPermissionUiState = WriteSettingsPermissionUiState(),
-    onOpenWriteSettings: () -> Unit = {},
-    onRecheckWriteSettings: () -> Unit = {},
-    onRefreshDiagnostics: () -> Unit = {},
-    onSetDefaultLauncher: () -> Unit = {},
-    onOpenAppDetails: () -> Unit = {},
-    onOpenBatterySettings: () -> Unit = {},
-    onOpenSystemSettings: () -> Unit = {},
-    onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val motion = LocalNexusMotion.current
@@ -195,7 +206,6 @@ fun SettingsCenterOverlay(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -214,12 +224,11 @@ fun SettingsCenterOverlay(
                         )
                     }
                     NexusCloseButton(
-                        onClick = onClose,
+                        onClick = actions.onClose,
                         contentDescription = "Close settings"
                     )
                 }
 
-                // Settings Search Field
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -258,7 +267,6 @@ fun SettingsCenterOverlay(
                     }
                 }
 
-                // Category Navigation Strip
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -299,7 +307,6 @@ fun SettingsCenterOverlay(
                     }
                 }
 
-                // Scrollable Category Content
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -307,124 +314,142 @@ fun SettingsCenterOverlay(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    when (activeCategory) {
-                        SettingsCategory.THEMES -> ThemeGallerySection(
-                            themeMode = phase4.themeMode,
-                            manualOverride = phase4.manualColorOverride,
-                            customSpec = phase4.customThemeSpec,
-                            savedThemes = phase4.savedCustomThemes,
-                            extractedPalette = extractedPalette,
-                            onSelectMode = onSelectThemeMode,
-                            onApplyPreset = onApplyThemePreset,
-                            onUpdateCustomSpec = onUpdateCustomThemeSpec,
-                            onSaveCustomTheme = onSaveCustomTheme,
-                            onDeleteSavedTheme = onDeleteSavedTheme,
-                            onApplyExtractedPalette = onApplyExtractedPalette,
-                            onImportThemeJson = onImportThemeJson,
-                            onExportThemeJson = onExportThemeJson
-                        )
-                        SettingsCategory.APPEARANCE -> AppearanceEditorSection(
-                            appearance = phase4.appearance,
-                            onChange = onUpdateAppearance
-                        )
-                        SettingsCategory.HOME -> HomeLayoutEditorSection(
-                            layout = phase4.homeLayout,
-                            onChange = onUpdateHomeLayout,
-                            onRestoreDefaults = onRestoreDefaultLayout
-                        )
-                        SettingsCategory.DOCK -> DockEditorSection(
-                            config = phase4.dockAdvanced,
-                            showLabels = showDockLabels,
-                            onChange = onUpdateDockAdvanced,
-                            onToggleLabels = onToggleDockLabels
-                        )
-                        SettingsCategory.ANIMATION -> AnimationEditorSection(
-                            motion = phase4.motion,
-                            onChange = onUpdateMotion
-                        )
-                        SettingsCategory.GESTURES -> GestureEditorSection(
-                            gestures = phase4.gestures,
-                            installedApps = installedApps,
-                            onChange = onUpdateGestures
-                        )
-                        SettingsCategory.PLUGINS -> PluginsSettingsSection(
-                            plugins = plugins,
-                            enabledIds = phase5.enabledPluginIds,
-                            onTogglePlugin = onTogglePlugin
-                        )
-                        SettingsCategory.AUTOMATION -> AutomationSettingsSection(
-                            automationEnabled = phase5.privacy.automationEnabled,
-                            rules = phase5.automationRules,
-                            liveEvaluation = automationLiveEval,
-                            previewEvaluation = automationPreviewEval,
-                            onToggleGlobal = onToggleAutomationGlobal,
-                            onToggleRule = onToggleAutomationRule,
-                            onRunNow = onEvaluateAutomationNow
-                        )
-                        SettingsCategory.UTILITIES -> FloatingUtilitiesSettingsSection(
-                            config = phase5.floatingUtilities,
-                            onChange = onUpdateFloatingUtilities
-                        )
-                        SettingsCategory.PRIVACY -> PrivacyPermissionsSection(
-                            privacy = phase5.privacy,
-                            hasNotificationAccess = hasNotificationAccess,
-                            hasContactsPermission = hasContactsPermission,
-                            hasCalendarPermission = hasCalendarPermission,
-                            writeSettingsState = writeSettingsState,
-                            onChange = onUpdatePrivacyControls,
-                            onOpenNotificationAccess = onOpenNotificationAccess,
-                            onRequestContactsPermission = onRequestContactsPermission,
-                            onRequestCalendarPermission = onRequestCalendarPermission,
-                            onOpenWriteSettings = onOpenWriteSettings,
-                            onRecheckWriteSettings = onRecheckWriteSettings,
-                            onOpenAppDetails = onOpenAppDetails
-                        )
-                        SettingsCategory.DIAGNOSTICS -> DiagnosticsSettingsSection(
-                            report = diagnostics,
-                            writeSettingsState = writeSettingsState,
-                            onRefresh = onRefreshDiagnostics,
-                            onOpenWriteSettings = onOpenWriteSettings,
-                            onRecheckWriteSettings = onRecheckWriteSettings,
-                            onOpenHomeSettings = onSetDefaultLauncher,
-                            onOpenAppDetails = onOpenAppDetails,
-                            onOpenBatterySettings = onOpenBatterySettings,
-                            onOpenNotificationAccess = onOpenNotificationAccess,
-                            onOpenSystemSettings = onOpenSystemSettings
-                        )
-                        SettingsCategory.BACKUP -> BackupAndRestoreSection(
-                            pendingBackup = pendingBackup,
-                            onExportBackup = onExportBackup,
-                            onImportBackup = onImportBackup,
-                            onConfirmRestore = onConfirmRestoreBackup,
-                            onDismissPreview = onDismissBackupPreview,
-                            onResetAll = onResetAll
-                        )
-                        SettingsCategory.ABOUT -> {
-                            SettingsSectionCard(
-                                title = "NEXUS Launcher",
-                                subtitle = "v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) · Release"
-                            ) {
-                                Text(
-                                    text = "Desktop-inspired native Android Home Launcher built for OPPO Reno 15 F 5G (Android 14–16+ & ColorOS 17 compatibility, ARM64). Preserves all Phases 1–5 features with Phase 6 stabilization, OEM-safe intent fallbacks, display cutout insets, runtime diagnostics, and zero hidden/privileged APIs.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = theme.textSecondary
-                                )
-                                Text(
-                                    text = "Runtime detected: Android ${diagnostics.androidRelease} (API ${diagnostics.sdkInt}) · ColorOS: ${diagnostics.colorOsVersion}.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = theme.primary
-                                )
-                                Text(
-                                    text = "Data stores: nexus_phase1_prefs (Phases 1–2), nexus_phase3_prefs (Phase 3), nexus_phase4_prefs (Phase 4), nexus_phase5_prefs (Phase 5 config; notification text is never saved to disk).",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = theme.textSecondary
-                                )
-                            }
-                        }
-                    }
+                    SettingsCategoryContent(
+                        activeCategory = activeCategory,
+                        data = data,
+                        actions = actions
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }
     }
 }
+
+@Composable
+private fun SettingsCategoryContent(
+    activeCategory: SettingsCategory,
+    data: SettingsCenterData,
+    actions: SettingsCenterActions
+) {
+    val theme = LocalNexusThemeSpec.current
+    val phase4 = data.phase4
+    val phase5 = data.phase5
+
+    when (activeCategory) {
+        SettingsCategory.THEMES -> ThemeGallerySection(
+            themeMode = phase4.themeMode,
+            manualOverride = phase4.manualColorOverride,
+            customSpec = phase4.customThemeSpec,
+            savedThemes = phase4.savedCustomThemes,
+            extractedPalette = data.extractedPalette,
+            onSelectMode = actions.onSelectThemeMode,
+            onApplyPreset = actions.onApplyThemePreset,
+            onUpdateCustomSpec = actions.onUpdateCustomThemeSpec,
+            onSaveCustomTheme = actions.onSaveCustomTheme,
+            onDeleteSavedTheme = actions.onDeleteSavedTheme,
+            onApplyExtractedPalette = actions.onApplyExtractedPalette,
+            onImportThemeJson = actions.onImportThemeJson,
+            onExportThemeJson = actions.onExportThemeJson
+        )
+        SettingsCategory.APPEARANCE -> AppearanceEditorSection(
+            appearance = phase4.appearance,
+            onChange = actions.onUpdateAppearance
+        )
+        SettingsCategory.HOME -> HomeLayoutEditorSection(
+            layout = phase4.homeLayout,
+            onChange = actions.onUpdateHomeLayout,
+            onRestoreDefaults = actions.onRestoreDefaultLayout
+        )
+        SettingsCategory.DOCK -> DockEditorSection(
+            config = phase4.dockAdvanced,
+            showLabels = data.showDockLabels,
+            onChange = actions.onUpdateDockAdvanced,
+            onToggleLabels = actions.onToggleDockLabels
+        )
+        SettingsCategory.ANIMATION -> AnimationEditorSection(
+            motion = phase4.motion,
+            onChange = actions.onUpdateMotion
+        )
+        SettingsCategory.GESTURES -> GestureEditorSection(
+            gestures = phase4.gestures,
+            installedApps = data.installedApps,
+            onChange = actions.onUpdateGestures
+        )
+        SettingsCategory.PLUGINS -> PluginsSettingsSection(
+            plugins = data.plugins,
+            enabledIds = phase5.enabledPluginIds,
+            onTogglePlugin = actions.onTogglePlugin
+        )
+        SettingsCategory.AUTOMATION -> AutomationSettingsSection(
+            automationEnabled = phase5.privacy.automationEnabled,
+            rules = phase5.automationRules,
+            liveEvaluation = data.automationLiveEval,
+            previewEvaluation = data.automationPreviewEval,
+            onToggleGlobal = actions.onToggleAutomationGlobal,
+            onToggleRule = actions.onToggleAutomationRule,
+            onRunNow = actions.onEvaluateAutomationNow
+        )
+        SettingsCategory.UTILITIES -> FloatingUtilitiesSettingsSection(
+            config = phase5.floatingUtilities,
+            onChange = actions.onUpdateFloatingUtilities
+        )
+        SettingsCategory.PRIVACY -> PrivacyPermissionsSection(
+            privacy = phase5.privacy,
+            hasNotificationAccess = data.hasNotificationAccess,
+            hasContactsPermission = data.hasContactsPermission,
+            hasCalendarPermission = data.hasCalendarPermission,
+            writeSettingsState = data.writeSettingsState,
+            onChange = actions.onUpdatePrivacyControls,
+            onOpenNotificationAccess = actions.onOpenNotificationAccess,
+            onRequestContactsPermission = actions.onRequestContactsPermission,
+            onRequestCalendarPermission = actions.onRequestCalendarPermission,
+            onOpenWriteSettings = actions.onOpenWriteSettings,
+            onRecheckWriteSettings = actions.onRecheckWriteSettings,
+            onOpenAppDetails = actions.onOpenAppDetails
+        )
+        SettingsCategory.DIAGNOSTICS -> DiagnosticsSettingsSection(
+            report = data.diagnostics,
+            writeSettingsState = data.writeSettingsState,
+            onRefresh = actions.onRefreshDiagnostics,
+            onOpenWriteSettings = actions.onOpenWriteSettings,
+            onRecheckWriteSettings = actions.onRecheckWriteSettings,
+            onOpenHomeSettings = actions.onSetDefaultLauncher,
+            onOpenAppDetails = actions.onOpenAppDetails,
+            onOpenBatterySettings = actions.onOpenBatterySettings,
+            onOpenNotificationAccess = actions.onOpenNotificationAccess,
+            onOpenSystemSettings = actions.onOpenSystemSettings
+        )
+        SettingsCategory.BACKUP -> BackupAndRestoreSection(
+            pendingBackup = data.pendingBackup,
+            onExportBackup = actions.onExportBackup,
+            onImportBackup = actions.onImportBackup,
+            onConfirmRestore = actions.onConfirmRestoreBackup,
+            onDismissPreview = actions.onDismissBackupPreview,
+            onResetAll = actions.onResetAll
+        )
+        SettingsCategory.ABOUT -> {
+            SettingsSectionCard(
+                title = "NEXUS Launcher",
+                subtitle = "v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) · Release"
+            ) {
+                Text(
+                    text = "Desktop-inspired native Android Home Launcher built for OPPO Reno 15 F 5G (Android 14–16+ & ColorOS 17 compatibility, ARM64). Preserves all Phases 1–5 features with Phase 6 stabilization, OEM-safe intent fallbacks, display cutout insets, runtime diagnostics, and zero hidden/privileged APIs.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = theme.textSecondary
+                )
+                Text(
+                    text = "Runtime detected: Android ${data.diagnostics.androidRelease} (API ${data.diagnostics.sdkInt}) · ColorOS: ${data.diagnostics.colorOsVersion}.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = theme.primary
+                )
+                Text(
+                    text = "Data stores: nexus_phase1_prefs (Phases 1–2), nexus_phase3_prefs (Phase 3), nexus_phase4_prefs (Phase 4), nexus_phase5_prefs (Phase 5 config; notification text is never saved to disk).",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = theme.textSecondary
+                )
+            }
+        }
+    }
+}
+

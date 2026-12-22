@@ -1,6 +1,5 @@
 package com.nexus.launcher.feature.home
 
-import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +31,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -72,41 +73,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nexus.launcher.core.data.AppCategory
-import com.nexus.launcher.core.data.BackupPreview
-import com.nexus.launcher.core.data.BuiltInWidgetKind
 import com.nexus.launcher.core.data.DeviceStatus
-import com.nexus.launcher.core.data.DockAdvancedConfig
 import com.nexus.launcher.core.data.DockPosition
-import com.nexus.launcher.core.data.DrawerSortOrder
-import com.nexus.launcher.core.data.ExtractedPalette
-import com.nexus.launcher.core.data.FloatingUtilitiesConfig
 import com.nexus.launcher.core.data.GestureAction
 import com.nexus.launcher.core.data.GestureBinding
-import com.nexus.launcher.core.data.GestureConfig
 import com.nexus.launcher.core.data.GestureSlot
 import com.nexus.launcher.core.data.HomeLayoutConfig
 import com.nexus.launcher.core.data.LaunchableApp
-import com.nexus.launcher.core.data.LauncherWidgetConfig
 import com.nexus.launcher.core.data.MediaPlaybackState
-import com.nexus.launcher.core.data.MonitorRefreshInterval
-import com.nexus.launcher.core.data.PrivacyControlsConfig
-import com.nexus.launcher.core.data.QuickTileId
-import com.nexus.launcher.core.data.SmartSearchResult
-import com.nexus.launcher.core.data.WallpaperCropMode
-import com.nexus.launcher.core.data.WallpaperTarget
-import com.nexus.launcher.core.data.WeatherLocationConfig
 import com.nexus.launcher.core.data.WeatherUiState
 import com.nexus.launcher.core.design.LocalNexusAppearance
 import com.nexus.launcher.core.design.NexusMonoStyle
 import com.nexus.launcher.core.design.NexusProgressBar
 import com.nexus.launcher.core.design.NexusTokens
-import com.nexus.launcher.core.design.ResolvedAppearance
-import com.nexus.launcher.core.motion.MotionConfig
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
-import com.nexus.launcher.core.theme.NexusThemeSpec
-import com.nexus.launcher.core.theme.ThemeMode
 import com.nexus.launcher.core.widgets.AppWidgetHostManager
 import com.nexus.launcher.feature.appdrawer.AppDrawerOverlay
 import com.nexus.launcher.feature.controlcenter.ControlCenterOverlay
@@ -118,134 +98,88 @@ import com.nexus.launcher.feature.home.components.HomeEditSheet
 import com.nexus.launcher.feature.media.MediaCenterOverlay
 import com.nexus.launcher.feature.monitor.SystemMonitorOverlay
 import com.nexus.launcher.feature.notifications.NotificationCenterOverlay
+import com.nexus.launcher.feature.settings.SettingsCenterActions
+import com.nexus.launcher.feature.settings.SettingsCenterData
 import com.nexus.launcher.feature.settings.SettingsCenterOverlay
 import com.nexus.launcher.feature.utilities.FloatingUtilitiesLayer
 import com.nexus.launcher.feature.wallpaper.WallpaperEngineOverlay
 import com.nexus.launcher.feature.widgets.WidgetBoard
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+@Immutable
+private data class HomeClockLabels(
+    val timeText: String,
+    val periodText: String,
+    val shortDate: String,
+    val fullDate: String
+)
+
+@Composable
+private fun rememberHomeClockLabels(
+    now: LocalDateTime,
+    clock24Hour: Boolean
+): HomeClockLabels {
+    val timePattern = if (clock24Hour) "HH:mm" else "h:mm"
+    val timeText = remember(now, timePattern) {
+        now.format(DateTimeFormatter.ofPattern(timePattern))
+    }
+    val periodText = remember(now, clock24Hour) {
+        if (clock24Hour) "" else now.format(DateTimeFormatter.ofPattern("a"))
+    }
+    val shortDate = remember(now) {
+        now.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+    }
+    val fullDate = remember(now) {
+        now.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
+    }
+    return HomeClockLabels(
+        timeText = timeText,
+        periodText = periodText,
+        shortDate = shortDate,
+        fullDate = fullDate
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun executeHomeGesture(
+    binding: GestureBinding,
+    scope: CoroutineScope,
+    pagerState: PagerState,
+    actions: HomeScreenActions
+) {
+    when (binding.action) {
+        GestureAction.OPEN_DRAWER, GestureAction.OPEN_SEARCH -> actions.navigation.onOpenDrawer()
+        GestureAction.OPEN_CONTROL_CENTER -> actions.navigation.onOpenControlCenter()
+        GestureAction.OPEN_SETTINGS -> actions.navigation.onOpenSettingsCenter()
+        GestureAction.OPEN_WALLPAPERS -> actions.navigation.onOpenWallpaperEngine()
+        GestureAction.OPEN_EDIT_MODE -> actions.navigation.onSetEditMode(true)
+        GestureAction.NEXT_PAGE -> scope.launch {
+            pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(2))
+        }
+        GestureAction.PREV_PAGE -> scope.launch {
+            pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+        }
+        GestureAction.LAUNCH_APP -> {
+            if (binding.targetPackage.isNotBlank()) actions.drawerAndDock.onLaunchApp(binding.targetPackage)
+        }
+        GestureAction.NONE -> Unit
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
     appWidgetHostManager: AppWidgetHostManager,
-    onLoadIcon: suspend (String) -> ImageBitmap?,
-    onLoadWallpaperPreview: suspend (String) -> Bitmap?,
-    onToggleClockFormat: () -> Unit,
-    onOpenDrawer: () -> Unit,
-    onCloseDrawer: () -> Unit,
-    onOpenControlCenter: () -> Unit,
-    onCloseControlCenter: () -> Unit,
-    onOpenWallpaperEngine: () -> Unit,
-    onCloseWallpaperEngine: () -> Unit,
-    onOpenSettingsCenter: () -> Unit,
-    onCloseSettingsCenter: () -> Unit,
-    onSetEditMode: (Boolean) -> Unit,
-    onSearchQueryChange: (String) -> Unit,
-    onSubmitSearch: (String) -> Unit,
-    onClearSearchHistory: () -> Unit,
-    onCategoryChange: (AppCategory) -> Unit,
-    onSortChange: (DrawerSortOrder) -> Unit,
-    onToggleShowHidden: () -> Unit,
-    onToggleFavorite: (String) -> Unit,
-    onToggleDockPin: (String) -> Unit,
-    onToggleHidden: (String) -> Unit,
-    onReorderDock: (Int, Int) -> Unit,
-    onUpdateDockStyle: (Float?, Int?, Int?, Int?, Int?, Boolean?) -> Unit,
-    onUpdateDrawerLayout: (Int?, Int?, Boolean?) -> Unit,
-    onLaunchApp: (String) -> Unit,
-    onOpenAppInfo: (String) -> Unit,
-    onSetDefaultLauncher: () -> Unit,
-    onDismissDefaultBanner: () -> Unit,
-    onToggleControlCenterExpanded: () -> Unit,
-    onToggleDarkTheme: () -> Unit,
-    onBrightnessChange: (Float) -> Unit,
-    onVolumeChange: (Int) -> Unit,
-    onMoveQuickTile: (QuickTileId, Int) -> Unit,
-    onToggleQuickTileVisibility: (QuickTileId) -> Unit,
-    onOpenTileAction: (QuickTileId) -> Unit,
-    onOpenWriteSettings: () -> Unit,
-    onRecheckWriteSettings: () -> Unit,
-    onOpenSystemSettings: () -> Unit,
-    onOpenAppDetails: () -> Unit,
-    onOpenBatterySettings: () -> Unit,
-    onRefreshDiagnostics: () -> Unit,
-    onAddBuiltInWidget: (BuiltInWidgetKind) -> Unit,
-    onAddAndroidAppWidget: () -> Unit,
-    onUpdateWidget: (LauncherWidgetConfig) -> Unit,
-    onRemoveWidget: (String) -> Unit,
-    onMoveWidget: (Int, Int) -> Unit,
-    onSaveWeatherLocation: (WeatherLocationConfig) -> Unit,
-    onRefreshWeather: () -> Unit,
-    onRequestCalendarPermission: () -> Unit,
-    onRequestMediaAccess: () -> Unit,
-    onMediaPrev: () -> Unit,
-    onMediaToggle: () -> Unit,
-    onMediaNext: () -> Unit,
-    onSelectWallpaperKey: (String) -> Unit,
-    onPickLocalPhoto: () -> Unit,
-    onToggleFavoriteWallpaper: (String) -> Unit,
-    onApplyWallpaper: (String, WallpaperTarget, WallpaperCropMode) -> Unit,
-    onApplyPalette: (ExtractedPalette) -> Unit,
-    onResetPalette: () -> Unit,
-    // Phase 4 callbacks
-    onSelectThemeMode: (ThemeMode) -> Unit,
-    onApplyThemePreset: (NexusThemeSpec) -> Unit,
-    onUpdateCustomThemeSpec: (NexusThemeSpec) -> Unit,
-    onSaveCustomTheme: (String, NexusThemeSpec) -> Unit,
-    onDeleteSavedTheme: (String) -> Unit,
-    onApplyExtractedPaletteFromSettings: () -> Unit,
-    onImportThemeJson: () -> Unit,
-    onExportThemeJson: () -> Unit,
-    onUpdateAppearance: (ResolvedAppearance) -> Unit,
-    onUpdateHomeLayout: (HomeLayoutConfig) -> Unit,
-    onRestoreDefaultLayout: () -> Unit,
-    onUpdateDockAdvanced: (DockAdvancedConfig) -> Unit,
-    onToggleDockLabels: (Boolean) -> Unit,
-    onUpdateMotion: (MotionConfig) -> Unit,
-    onUpdateGestures: (GestureConfig) -> Unit,
-    onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit,
-    onConfirmRestoreBackup: (BackupPreview) -> Unit,
-    onDismissBackupPreview: () -> Unit,
-    onResetAllPhase4: () -> Unit,
-    // Phase 5 callbacks
-    onOpenSystemMonitor: () -> Unit,
-    onCloseSystemMonitor: () -> Unit,
-    onSelectMonitorRefresh: (MonitorRefreshInterval) -> Unit,
-    onRefreshSystemStatus: () -> Unit,
-    onOpenNotificationCenter: () -> Unit,
-    onCloseNotificationCenter: () -> Unit,
-    onToggleGroupNotifications: (Boolean) -> Unit,
-    onOpenNotification: (String) -> Unit,
-    onDismissNotification: (String) -> Unit,
-    onClearAllNotifications: () -> Unit,
-    onOpenMediaCenter: () -> Unit,
-    onCloseMediaCenter: () -> Unit,
-    onMediaSeekTo: (Long) -> Unit,
-    onOpenDesktopMode: () -> Unit,
-    onCloseDesktopMode: () -> Unit,
-    onToggleDesktopAutoLaunch: (Boolean) -> Unit,
-    onRefreshDisplays: () -> Unit,
-    onLaunchDesktopPresentation: (Int) -> Unit,
-    onStopDesktopPresentation: () -> Unit,
-    onTogglePlugin: (String, Boolean) -> Unit,
-    onToggleAutomationGlobal: (Boolean) -> Unit,
-    onToggleAutomationRule: (String, Boolean) -> Unit,
-    onEvaluateAutomationNow: () -> Unit,
-    onUpdateFloatingUtilities: (FloatingUtilitiesConfig) -> Unit,
-    onUpdatePrivacyControls: (PrivacyControlsConfig) -> Unit,
-    onRequestContactsPermission: () -> Unit,
-    onBuildSmartSearch: (String) -> List<SmartSearchResult>,
-    onSmartResultClick: (SmartSearchResult) -> Unit,
-    onDismissMessage: () -> Unit,
+    actions: HomeScreenActions,
     modifier: Modifier = Modifier
 ) {
     val theme = LocalNexusThemeSpec.current
     val appearance = LocalNexusAppearance.current
-    val layout = state.phase4.homeLayout
     val gestures = state.phase4.gestures
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val scope = rememberCoroutineScope()
@@ -254,58 +188,15 @@ fun HomeScreen(
     var cumulativeDragY by remember { mutableFloatStateOf(0f) }
     var dragStartedInSystemEdge by remember { mutableStateOf(false) }
 
-    fun executeGesture(binding: GestureBinding) {
-        when (binding.action) {
-            GestureAction.OPEN_DRAWER, GestureAction.OPEN_SEARCH -> onOpenDrawer()
-            GestureAction.OPEN_CONTROL_CENTER -> onOpenControlCenter()
-            GestureAction.OPEN_SETTINGS -> onOpenSettingsCenter()
-            GestureAction.OPEN_WALLPAPERS -> onOpenWallpaperEngine()
-            GestureAction.OPEN_EDIT_MODE -> onSetEditMode(true)
-            GestureAction.NEXT_PAGE -> scope.launch {
-                pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(2))
-            }
-            GestureAction.PREV_PAGE -> scope.launch {
-                pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
-            }
-            GestureAction.LAUNCH_APP -> {
-                if (binding.targetPackage.isNotBlank()) onLaunchApp(binding.targetPackage)
-            }
-            GestureAction.NONE -> Unit
-        }
-    }
-
-    val timePattern = if (state.settings.clock24Hour) "HH:mm" else "h:mm"
-    val timeText = remember(state.now, timePattern) {
-        state.now.format(DateTimeFormatter.ofPattern(timePattern))
-    }
-    val periodText = remember(state.now, state.settings.clock24Hour) {
-        if (state.settings.clock24Hour) "" else state.now.format(DateTimeFormatter.ofPattern("a"))
-    }
-    val shortDate = remember(state.now) {
-        state.now.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
-    }
-    val fullDate = remember(state.now) {
-        state.now.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
-    }
-
-    val readyWeatherTemp = (state.weatherState as? WeatherUiState.Ready)?.snapshot?.temperatureC?.toInt()
-
-    val favoriteApps = remember(state.allApps, state.settings.favoritePackages, state.settings.hiddenPackages) {
-        state.allApps.filter {
-            it.packageName in state.settings.favoritePackages && it.packageName !in state.settings.hiddenPackages
-        }
-    }
+    val clockLabels = rememberHomeClockLabels(
+        now = state.now,
+        clock24Hour = state.settings.clock24Hour
+    )
 
     val anyOverlayOpen = state.isDrawerOpen || state.isControlCenterOpen ||
         state.isWallpaperEngineOpen || state.isSettingsOpen ||
         state.isSystemMonitorOpen || state.isNotificationCenterOpen ||
         state.isMediaCenterOpen || state.isDesktopModeOpen
-
-    val dockBottomExtraPadding = when (layout.dockPosition) {
-        DockPosition.BOTTOM -> 0.dp
-        DockPosition.FLOATING_HIGH -> 18.dp
-        DockPosition.COMPACT -> 0.dp
-    }
 
     // Faithful demo wallpaper scrim: clean dim overlay so Obsidian Ridges & custom walls stay vivid.
     val dimOverlay = NexusTokens.wallpaperDimOverlay(theme, appearance.backgroundDim)
@@ -336,8 +227,18 @@ fun HomeScreen(
                     onDragEnd = {
                         if (!dragStartedInSystemEdge) {
                             when {
-                                cumulativeDragY < -110f -> executeGesture(gestures.bindingFor(GestureSlot.SWIPE_UP))
-                                cumulativeDragY > 110f -> executeGesture(gestures.bindingFor(GestureSlot.SWIPE_DOWN))
+                                cumulativeDragY < -110f -> executeHomeGesture(
+                                    binding = gestures.bindingFor(GestureSlot.SWIPE_UP),
+                                    scope = scope,
+                                    pagerState = pagerState,
+                                    actions = actions
+                                )
+                                cumulativeDragY > 110f -> executeHomeGesture(
+                                    binding = gestures.bindingFor(GestureSlot.SWIPE_DOWN),
+                                    scope = scope,
+                                    pagerState = pagerState,
+                                    actions = actions
+                                )
                             }
                         }
                         cumulativeDragY = 0f
@@ -350,403 +251,573 @@ fun HomeScreen(
                 indication = null,
                 onClick = {},
                 onDoubleClick = {
-                    if (!anyOverlayOpen) executeGesture(gestures.bindingFor(GestureSlot.DOUBLE_TAP))
+                    if (!anyOverlayOpen) {
+                        executeHomeGesture(
+                            binding = gestures.bindingFor(GestureSlot.DOUBLE_TAP),
+                            scope = scope,
+                            pagerState = pagerState,
+                            actions = actions
+                        )
+                    }
                 },
                 onLongClick = {
-                    if (!anyOverlayOpen) executeGesture(gestures.bindingFor(GestureSlot.LONG_PRESS))
+                    if (!anyOverlayOpen) {
+                        executeHomeGesture(
+                            binding = gestures.bindingFor(GestureSlot.LONG_PRESS),
+                            scope = scope,
+                            pagerState = pagerState,
+                            actions = actions
+                        )
+                    }
                 }
             )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .displayCutoutPadding()
-                .padding(horizontal = layout.pageMarginDp.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            FloatingStatusBar(
-                timeLabel = timeText,
-                dateLabel = shortDate,
-                status = state.status,
-                unreadNotificationCount = state.notificationFeed.items.size,
-                weatherTempC = readyWeatherTemp,
-                isDefaultHome = state.isDefaultLauncher,
-                onOpenNotifications = onOpenNotificationCenter,
-                onOpenControlCenter = onOpenControlCenter
-            )
+        HomeMainCanvas(
+            state = state,
+            appWidgetHostManager = appWidgetHostManager,
+            pagerState = pagerState,
+            scope = scope,
+            clockLabels = clockLabels,
+            actions = actions
+        )
 
-            HorizontalPager(
-                state = pagerState,
-                userScrollEnabled = gestures.bindingFor(GestureSlot.SWIPE_LEFT).action != GestureAction.NONE ||
-                    gestures.bindingFor(GestureSlot.SWIPE_RIGHT).action != GestureAction.NONE,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) { page ->
-                when (page) {
-                    0 -> HeroClockHomePage(
-                        timeText = timeText,
-                        periodText = periodText,
-                        fullDate = fullDate,
-                        status = state.status,
-                        weatherState = state.weatherState,
-                        mediaState = state.mediaState,
-                        showDefaultBanner = !state.isDefaultLauncher && !state.settings.dismissDefaultBanner,
-                        onToggleClockFormat = onToggleClockFormat,
-                        onOpenDrawer = onOpenDrawer,
-                        onOpenWidgetsPage = { scope.launch { pagerState.animateScrollToPage(1) } },
-                        onOpenMediaCenter = onOpenMediaCenter,
-                        onRequestMediaAccess = onRequestMediaAccess,
-                        onMediaPrev = onMediaPrev,
-                        onMediaToggle = onMediaToggle,
-                        onMediaNext = onMediaNext,
-                        onSetDefaultLauncher = onSetDefaultLauncher,
-                        onDismissDefaultBanner = onDismissDefaultBanner
-                    )
-
-                    1 -> WidgetBoard(
-                        now = state.now,
-                        widgets = state.desktopSettings.widgets,
-                        status = state.status,
-                        weatherState = state.weatherState,
-                        weatherLocation = state.desktopSettings.weatherLocation,
-                        hasCalendarPermission = state.hasCalendarPermission,
-                        upcomingEvents = state.upcomingEvents,
-                        mediaState = state.mediaState,
-                        appWidgetHostManager = appWidgetHostManager,
-                        isEditMode = state.isEditMode,
-                        onAddBuiltInWidget = onAddBuiltInWidget,
-                        onAddAndroidAppWidget = onAddAndroidAppWidget,
-                        onUpdateWidget = onUpdateWidget,
-                        onRemoveWidget = onRemoveWidget,
-                        onMoveWidget = onMoveWidget,
-                        onSaveWeatherLocation = onSaveWeatherLocation,
-                        onRefreshWeather = onRefreshWeather,
-                        onRequestCalendarPermission = onRequestCalendarPermission,
-                        onRequestMediaAccess = onRequestMediaAccess,
-                        onMediaPrev = onMediaPrev,
-                        onMediaToggle = onMediaToggle,
-                        onMediaNext = onMediaNext
-                    )
-
-                    else -> FavoritesHomePage(
-                        favorites = favoriteApps,
-                        layout = layout,
-                        onLoadIcon = onLoadIcon,
-                        onLaunchApp = onLaunchApp,
-                        onRemoveFavorite = onToggleFavorite,
-                        onOpenDrawer = onOpenDrawer
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = dockBottomExtraPadding),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val toastMessage = state.errorMessage ?: state.infoMessage
-                if (toastMessage != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(NexusTokens.panelBackground(theme, 0.94f))
-                            .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(16.dp))
-                            .clickable(onClick = onDismissMessage)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = toastMessage,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = theme.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "OK",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = theme.primary
-                        )
-                    }
-                }
-
-                // Phase 5 In-Launcher Floating Utilities (no SYSTEM_ALERT_WINDOW needed)
-                FloatingUtilitiesLayer(
-                    config = state.phase5.floatingUtilities,
-                    timeText = timeText,
-                    mediaState = state.mediaState,
-                    unreadNotificationCount = state.notificationFeed.items.size,
-                    onOpenSearch = onOpenDrawer,
-                    onOpenControlCenter = onOpenControlCenter,
-                    onOpenMonitor = onOpenSystemMonitor,
-                    onOpenNotifications = onOpenNotificationCenter,
-                    onOpenMedia = onOpenMediaCenter,
-                    onOpenDesktop = onOpenDesktopMode,
-                    onMediaToggle = onMediaToggle,
-                    onMediaNext = onMediaNext
-                )
-
-                // Page Indicator (Home · Widgets · Favorites) matching demo dot/pill geometry
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(3) { idx ->
-                        val active = pagerState.currentPage == idx
-                        Box(
-                            modifier = Modifier
-                                .height(6.dp)
-                                .width(if (active) 22.dp else 6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) theme.primary
-                                    else theme.textPrimary.copy(alpha = 0.24f)
-                                )
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) { scope.launch { pagerState.animateScrollToPage(idx) } }
-                        )
-                    }
-                }
-
-                FloatingDock(
-                    items = state.dockItems,
-                    opacity = state.settings.dockOpacity,
-                    iconSizeDp = state.settings.dockIconSizeDp,
-                    spacingDp = state.settings.dockSpacingDp,
-                    dockHeightDp = state.settings.dockHeightDp,
-                    cornerRadiusDp = state.settings.dockCornerRadiusDp,
-                    showLabels = state.settings.showDockLabels,
-                    onAppClick = onLaunchApp,
-                    onReorder = onReorderDock,
-                    onOpenDrawer = onOpenDrawer,
-                    advanced = state.phase4.dockAdvanced
-                )
-
-                // Subtle home gesture indicator pill matching demo bottom anchor
-                Box(
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .width(108.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(theme.textPrimary.copy(alpha = if (theme.isDark) 0.22f else 0.18f))
-                )
-            }
-        }
-
-        // Home Edit Mode Sheet
-        AnimatedVisibility(
-            visible = state.isEditMode,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+        HomeEditSheetHost(
+            state = state,
+            actions = actions,
             modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            HomeEditSheet(
-                settings = state.settings,
-                onUpdateDockStyle = onUpdateDockStyle,
-                onUpdateDrawerLayout = onUpdateDrawerLayout,
-                onDone = { onSetEditMode(false) },
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(14.dp)
-            )
-        }
-
-        // Phase 3 Floating Control Center Overlay
-        ControlCenterOverlay(
-            visible = state.isControlCenterOpen,
-            status = state.status,
-            writeSettingsState = state.writeSettingsState,
-            desktopSettings = state.desktopSettings,
-            onClose = onCloseControlCenter,
-            onToggleExpanded = onToggleControlCenterExpanded,
-            onToggleDarkTheme = onToggleDarkTheme,
-            onBrightnessChange = onBrightnessChange,
-            onVolumeChange = onVolumeChange,
-            onMoveTile = onMoveQuickTile,
-            onToggleTileVisibility = onToggleQuickTileVisibility,
-            onOpenTileAction = onOpenTileAction,
-            onOpenWriteSettings = onOpenWriteSettings,
-            onOpenSystemSettings = onOpenSystemSettings,
-            onOpenWallpapers = onOpenWallpaperEngine,
-            onOpenSettingsCenter = onOpenSettingsCenter,
-            onSelectThemeMode = onSelectThemeMode,
-            activeThemeMode = state.phase4.themeMode,
-            appearance = state.phase4.appearance,
-            onUpdateAppearance = onUpdateAppearance
         )
 
-        // Phase 3 Wallpaper Engine Overlay
-        WallpaperEngineOverlay(
-            visible = state.isWallpaperEngineOpen,
-            activeKey = state.desktopSettings.activeWallpaperKey,
-            localKeys = state.localWallpaperKeys,
-            favoriteKeys = state.desktopSettings.favoriteWallpapers,
-            historyKeys = state.desktopSettings.wallpaperHistory,
-            previewPalette = state.previewPalette,
-            appliedPalette = state.desktopSettings.customPalette,
-            onLoadPreview = onLoadWallpaperPreview,
-            onSelectKey = onSelectWallpaperKey,
-            onPickLocalPhoto = onPickLocalPhoto,
-            onToggleFavorite = onToggleFavoriteWallpaper,
-            onApplyWallpaper = onApplyWallpaper,
-            onApplyPalette = onApplyPalette,
-            onResetPalette = onResetPalette,
-            onClose = onCloseWallpaperEngine
+        HomePrimaryOverlays(
+            state = state,
+            actions = actions
         )
 
-        // Phase 4 & 5 Desktop-Inspired Settings Center
-        SettingsCenterOverlay(
-            visible = state.isSettingsOpen,
-            phase4 = state.phase4,
-            phase5 = state.phase5,
-            plugins = state.plugins,
-            automationLiveEval = state.automationLiveEval,
-            automationPreviewEval = state.automationPreviewEval,
-            hasNotificationAccess = state.notificationFeed.hasPermission || state.mediaState.hasPermission,
-            hasContactsPermission = state.hasContactsPermission,
-            hasCalendarPermission = state.hasCalendarPermission,
-            showDockLabels = state.settings.showDockLabels,
-            extractedPalette = state.previewPalette ?: state.desktopSettings.customPalette,
-            installedApps = state.allApps,
-            pendingBackup = state.pendingBackupPreview,
-            initialCategory = state.settingsInitialCategory,
-            onSelectThemeMode = onSelectThemeMode,
-            onApplyThemePreset = onApplyThemePreset,
-            onUpdateCustomThemeSpec = onUpdateCustomThemeSpec,
-            onSaveCustomTheme = onSaveCustomTheme,
-            onDeleteSavedTheme = onDeleteSavedTheme,
-            onApplyExtractedPalette = onApplyExtractedPaletteFromSettings,
-            onImportThemeJson = onImportThemeJson,
-            onExportThemeJson = onExportThemeJson,
-            onUpdateAppearance = onUpdateAppearance,
-            onUpdateHomeLayout = onUpdateHomeLayout,
-            onRestoreDefaultLayout = onRestoreDefaultLayout,
-            onUpdateDockAdvanced = onUpdateDockAdvanced,
-            onToggleDockLabels = onToggleDockLabels,
-            onUpdateMotion = onUpdateMotion,
-            onUpdateGestures = onUpdateGestures,
-            onTogglePlugin = onTogglePlugin,
-            onToggleAutomationGlobal = onToggleAutomationGlobal,
-            onToggleAutomationRule = onToggleAutomationRule,
-            onEvaluateAutomationNow = onEvaluateAutomationNow,
-            onUpdateFloatingUtilities = onUpdateFloatingUtilities,
-            onUpdatePrivacyControls = onUpdatePrivacyControls,
-            onOpenNotificationAccess = onRequestMediaAccess,
-            onRequestContactsPermission = onRequestContactsPermission,
-            onRequestCalendarPermission = onRequestCalendarPermission,
-            onExportBackup = onExportBackup,
-            onImportBackup = onImportBackup,
-            onConfirmRestoreBackup = onConfirmRestoreBackup,
-            onDismissBackupPreview = onDismissBackupPreview,
-            onResetAll = onResetAllPhase4,
-            diagnostics = state.diagnostics,
-            writeSettingsState = state.writeSettingsState,
-            onOpenWriteSettings = onOpenWriteSettings,
-            onRecheckWriteSettings = onRecheckWriteSettings,
-            onRefreshDiagnostics = onRefreshDiagnostics,
-            onSetDefaultLauncher = onSetDefaultLauncher,
-            onOpenAppDetails = onOpenAppDetails,
-            onOpenBatterySettings = onOpenBatterySettings,
-            onOpenSystemSettings = onOpenSystemSettings,
-            onClose = onCloseSettingsCenter
-        )
-
-        // Phase 5 Advanced System Monitor
-        SystemMonitorOverlay(
-            visible = state.isSystemMonitorOpen,
-            status = state.status,
-            memoryHistory = state.memoryHistory,
-            refreshInterval = state.phase5.monitorRefresh,
-            onSelectRefreshInterval = onSelectMonitorRefresh,
-            onRefreshNow = onRefreshSystemStatus,
-            onClose = onCloseSystemMonitor
-        )
-
-        // Phase 5 Privacy-First Notification Center
-        NotificationCenterOverlay(
-            visible = state.isNotificationCenterOpen,
-            feed = state.notificationFeed,
-            groupedByApp = state.phase5.groupNotificationsByApp,
-            redactSensitive = state.phase5.privacy.redactSensitiveContent,
-            onToggleGrouped = onToggleGroupNotifications,
-            onToggleEnabled = { enabled ->
-                onUpdatePrivacyControls(state.phase5.privacy.copy(notificationsEnabled = enabled))
-            },
-            onToggleRedact = { redact ->
-                onUpdatePrivacyControls(state.phase5.privacy.copy(redactSensitiveContent = redact))
-            },
-            onOpenPermissionSettings = onRequestMediaAccess,
-            onOpenNotification = onOpenNotification,
-            onDismissNotification = onDismissNotification,
-            onClearAll = onClearAllNotifications,
-            onClose = onCloseNotificationCenter
-        )
-
-        // Phase 5 Media Center
-        MediaCenterOverlay(
-            visible = state.isMediaCenterOpen,
-            mediaState = state.mediaState,
-            enabledByUser = state.phase5.privacy.mediaCenterEnabled,
-            onRequestMediaAccess = onRequestMediaAccess,
-            onPrev = onMediaPrev,
-            onTogglePlayPause = onMediaToggle,
-            onNext = onMediaNext,
-            onSeekTo = onMediaSeekTo,
-            onClose = onCloseMediaCenter
-        )
-
-        // Phase 5 External Display Desktop Mode
-        DesktopModeOverlay(
-            visible = state.isDesktopModeOpen,
-            desktopState = state.desktopModeState,
-            autoLaunch = state.phase5.desktopPresentationAutoLaunch,
-            onToggleEnabled = { enabled ->
-                onUpdatePrivacyControls(state.phase5.privacy.copy(desktopModeEnabled = enabled))
-            },
-            onToggleAutoLaunch = onToggleDesktopAutoLaunch,
-            onRefreshDisplays = onRefreshDisplays,
-            onLaunchOnDisplay = onLaunchDesktopPresentation,
-            onStopPresentation = onStopDesktopPresentation,
-            onClose = onCloseDesktopMode
-        )
-
-        // Phase 2 & 5 Full-screen Application Drawer + Smart Search
-        val smartResults = remember(state.searchQuery, state.allApps, state.phase5.privacy.contactsSearchEnabled, state.hasContactsPermission) {
-            onBuildSmartSearch(state.searchQuery)
-        }
-        AppDrawerOverlay(
-            visible = state.isDrawerOpen,
-            apps = state.allApps,
-            settings = state.settings,
-            searchQuery = state.searchQuery,
-            selectedCategory = state.selectedCategory,
-            showHiddenOnly = state.showHiddenOnly,
-            onSearchQueryChange = onSearchQueryChange,
-            onSubmitSearch = onSubmitSearch,
-            onClearSearchHistory = onClearSearchHistory,
-            onCategoryChange = onCategoryChange,
-            onSortChange = onSortChange,
-            onToggleShowHidden = onToggleShowHidden,
-            onLoadIcon = onLoadIcon,
-            onLaunchApp = { app -> onLaunchApp(app.packageName) },
-            onToggleFavorite = onToggleFavorite,
-            onToggleDock = onToggleDockPin,
-            onToggleHidden = onToggleHidden,
-            onOpenAppInfo = onOpenAppInfo,
-            smartSearchResults = smartResults,
-            onSmartResultClick = onSmartResultClick,
-            onClose = onCloseDrawer
+        HomeSecondaryOverlays(
+            state = state,
+            actions = actions
         )
     }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeMainCanvas(
+    state: HomeUiState,
+    appWidgetHostManager: AppWidgetHostManager,
+    pagerState: PagerState,
+    scope: CoroutineScope,
+    clockLabels: HomeClockLabels,
+    actions: HomeScreenActions
+) {
+    val layout = state.phase4.homeLayout
+    val gestures = state.phase4.gestures
+    val readyWeatherTemp = (state.weatherState as? WeatherUiState.Ready)?.snapshot?.temperatureC?.toInt()
+    val favoriteApps = remember(state.allApps, state.settings.favoritePackages, state.settings.hiddenPackages) {
+        state.allApps.filter {
+            it.packageName in state.settings.favoritePackages && it.packageName !in state.settings.hiddenPackages
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .padding(horizontal = layout.pageMarginDp.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        FloatingStatusBar(
+            timeLabel = clockLabels.timeText,
+            dateLabel = clockLabels.shortDate,
+            status = state.status,
+            unreadNotificationCount = state.notificationFeed.items.size,
+            weatherTempC = readyWeatherTemp,
+            isDefaultHome = state.isDefaultLauncher,
+            onOpenNotifications = actions.navigation.onOpenNotificationCenter,
+            onOpenControlCenter = actions.navigation.onOpenControlCenter
+        )
+
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = gestures.bindingFor(GestureSlot.SWIPE_LEFT).action != GestureAction.NONE ||
+                gestures.bindingFor(GestureSlot.SWIPE_RIGHT).action != GestureAction.NONE,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { page ->
+            when (page) {
+                0 -> HeroClockHomePage(
+                    timeText = clockLabels.timeText,
+                    periodText = clockLabels.periodText,
+                    fullDate = clockLabels.fullDate,
+                    status = state.status,
+                    weatherState = state.weatherState,
+                    mediaState = state.mediaState,
+                    showDefaultBanner = !state.isDefaultLauncher && !state.settings.dismissDefaultBanner,
+                    onToggleClockFormat = actions.drawerAndDock.onToggleClockFormat,
+                    onOpenDrawer = actions.navigation.onOpenDrawer,
+                    onOpenWidgetsPage = { scope.launch { pagerState.animateScrollToPage(1) } },
+                    onOpenMediaCenter = actions.navigation.onOpenMediaCenter,
+                    onRequestMediaAccess = actions.widgetsAndMedia.onRequestMediaAccess,
+                    onMediaPrev = actions.widgetsAndMedia.onMediaPrev,
+                    onMediaToggle = actions.widgetsAndMedia.onMediaToggle,
+                    onMediaNext = actions.widgetsAndMedia.onMediaNext,
+                    onSetDefaultLauncher = actions.drawerAndDock.onSetDefaultLauncher,
+                    onDismissDefaultBanner = actions.drawerAndDock.onDismissDefaultBanner
+                )
+
+                1 -> WidgetBoard(
+                    now = state.now,
+                    widgets = state.desktopSettings.widgets,
+                    status = state.status,
+                    weatherState = state.weatherState,
+                    weatherLocation = state.desktopSettings.weatherLocation,
+                    hasCalendarPermission = state.hasCalendarPermission,
+                    upcomingEvents = state.upcomingEvents,
+                    mediaState = state.mediaState,
+                    appWidgetHostManager = appWidgetHostManager,
+                    isEditMode = state.isEditMode,
+                    onAddBuiltInWidget = actions.widgetsAndMedia.onAddBuiltInWidget,
+                    onAddAndroidAppWidget = actions.widgetsAndMedia.onAddAndroidAppWidget,
+                    onUpdateWidget = actions.widgetsAndMedia.onUpdateWidget,
+                    onRemoveWidget = actions.widgetsAndMedia.onRemoveWidget,
+                    onMoveWidget = actions.widgetsAndMedia.onMoveWidget,
+                    onSaveWeatherLocation = actions.widgetsAndMedia.onSaveWeatherLocation,
+                    onRefreshWeather = actions.widgetsAndMedia.onRefreshWeather,
+                    onRequestCalendarPermission = actions.widgetsAndMedia.onRequestCalendarPermission,
+                    onRequestMediaAccess = actions.widgetsAndMedia.onRequestMediaAccess,
+                    onMediaPrev = actions.widgetsAndMedia.onMediaPrev,
+                    onMediaToggle = actions.widgetsAndMedia.onMediaToggle,
+                    onMediaNext = actions.widgetsAndMedia.onMediaNext
+                )
+
+                else -> FavoritesHomePage(
+                    favorites = favoriteApps,
+                    layout = layout,
+                    onLoadIcon = actions.drawerAndDock.onLoadIcon,
+                    onLaunchApp = actions.drawerAndDock.onLaunchApp,
+                    onRemoveFavorite = actions.drawerAndDock.onToggleFavorite,
+                    onOpenDrawer = actions.navigation.onOpenDrawer
+                )
+            }
+        }
+
+        HomeBottomShelf(
+            state = state,
+            layout = layout,
+            timeText = clockLabels.timeText,
+            pagerState = pagerState,
+            scope = scope,
+            actions = actions
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeBottomShelf(
+    state: HomeUiState,
+    layout: HomeLayoutConfig,
+    timeText: String,
+    pagerState: PagerState,
+    scope: CoroutineScope,
+    actions: HomeScreenActions
+) {
+    val theme = LocalNexusThemeSpec.current
+    val dockBottomExtraPadding = when (layout.dockPosition) {
+        DockPosition.BOTTOM -> 0.dp
+        DockPosition.FLOATING_HIGH -> 18.dp
+        DockPosition.COMPACT -> 0.dp
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = dockBottomExtraPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        val toastMessage = state.errorMessage ?: state.infoMessage
+        if (toastMessage != null) {
+            HomeStatusBanner(
+                message = toastMessage,
+                onDismiss = actions.navigation.onDismissMessage
+            )
+        }
+
+        // Phase 5 In-Launcher Floating Utilities (no SYSTEM_ALERT_WINDOW needed)
+        FloatingUtilitiesLayer(
+            config = state.phase5.floatingUtilities,
+            timeText = timeText,
+            mediaState = state.mediaState,
+            unreadNotificationCount = state.notificationFeed.items.size,
+            onOpenSearch = actions.navigation.onOpenDrawer,
+            onOpenControlCenter = actions.navigation.onOpenControlCenter,
+            onOpenMonitor = actions.navigation.onOpenSystemMonitor,
+            onOpenNotifications = actions.navigation.onOpenNotificationCenter,
+            onOpenMedia = actions.navigation.onOpenMediaCenter,
+            onOpenDesktop = actions.navigation.onOpenDesktopMode,
+            onMediaToggle = actions.widgetsAndMedia.onMediaToggle,
+            onMediaNext = actions.widgetsAndMedia.onMediaNext
+        )
+
+        HomePageIndicator(
+            currentPage = pagerState.currentPage,
+            onSelectPage = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } }
+        )
+
+        FloatingDock(
+            items = state.dockItems,
+            opacity = state.settings.dockOpacity,
+            iconSizeDp = state.settings.dockIconSizeDp,
+            spacingDp = state.settings.dockSpacingDp,
+            dockHeightDp = state.settings.dockHeightDp,
+            cornerRadiusDp = state.settings.dockCornerRadiusDp,
+            showLabels = state.settings.showDockLabels,
+            onAppClick = actions.drawerAndDock.onLaunchApp,
+            onReorder = actions.drawerAndDock.onReorderDock,
+            onOpenDrawer = actions.navigation.onOpenDrawer,
+            advanced = state.phase4.dockAdvanced
+        )
+
+        // Subtle home gesture indicator pill matching demo bottom anchor
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .width(108.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(theme.textPrimary.copy(alpha = if (theme.isDark) 0.22f else 0.18f))
+        )
+    }
+}
+
+@Composable
+private fun HomeStatusBanner(
+    message: String,
+    onDismiss: () -> Unit
+) {
+    val theme = LocalNexusThemeSpec.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(NexusTokens.panelBackground(theme, 0.94f))
+            .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(16.dp))
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = theme.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "OK",
+            style = MaterialTheme.typography.labelLarge,
+            color = theme.primary
+        )
+    }
+}
+
+@Composable
+private fun HomePageIndicator(
+    currentPage: Int,
+    onSelectPage: (Int) -> Unit
+) {
+    val theme = LocalNexusThemeSpec.current
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(3) { idx ->
+            val active = currentPage == idx
+            Box(
+                modifier = Modifier
+                    .height(6.dp)
+                    .width(if (active) 22.dp else 6.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (active) theme.primary
+                        else theme.textPrimary.copy(alpha = 0.24f)
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onSelectPage(idx) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeEditSheetHost(
+    state: HomeUiState,
+    actions: HomeScreenActions,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = state.isEditMode,
+        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+        modifier = modifier
+    ) {
+        HomeEditSheet(
+            settings = state.settings,
+            onUpdateDockStyle = actions.drawerAndDock.onUpdateDockStyle,
+            onUpdateDrawerLayout = actions.drawerAndDock.onUpdateDrawerLayout,
+            onDone = { actions.navigation.onSetEditMode(false) },
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(14.dp)
+        )
+    }
+}
+
+@Composable
+private fun HomePrimaryOverlays(
+    state: HomeUiState,
+    actions: HomeScreenActions
+) {
+    // Phase 3 Floating Control Center Overlay
+    ControlCenterOverlay(
+        visible = state.isControlCenterOpen,
+        status = state.status,
+        writeSettingsState = state.writeSettingsState,
+        desktopSettings = state.desktopSettings,
+        onClose = actions.navigation.onCloseControlCenter,
+        onToggleExpanded = actions.systemControl.onToggleControlCenterExpanded,
+        onToggleDarkTheme = actions.systemControl.onToggleDarkTheme,
+        onBrightnessChange = actions.systemControl.onBrightnessChange,
+        onVolumeChange = actions.systemControl.onVolumeChange,
+        onMoveTile = actions.systemControl.onMoveQuickTile,
+        onToggleTileVisibility = actions.systemControl.onToggleQuickTileVisibility,
+        onOpenTileAction = actions.systemControl.onOpenTileAction,
+        onOpenWriteSettings = actions.systemControl.onOpenWriteSettings,
+        onOpenSystemSettings = actions.systemControl.onOpenSystemSettings,
+        onOpenWallpapers = actions.navigation.onOpenWallpaperEngine,
+        onOpenSettingsCenter = actions.navigation.onOpenSettingsCenter,
+        onSelectThemeMode = actions.customization.onSelectThemeMode,
+        activeThemeMode = state.phase4.themeMode,
+        appearance = state.phase4.appearance,
+        onUpdateAppearance = actions.customization.onUpdateAppearance
+    )
+
+    // Phase 3 Wallpaper Engine Overlay
+    WallpaperEngineOverlay(
+        visible = state.isWallpaperEngineOpen,
+        activeKey = state.desktopSettings.activeWallpaperKey,
+        localKeys = state.localWallpaperKeys,
+        favoriteKeys = state.desktopSettings.favoriteWallpapers,
+        historyKeys = state.desktopSettings.wallpaperHistory,
+        previewPalette = state.previewPalette,
+        appliedPalette = state.desktopSettings.customPalette,
+        onLoadPreview = actions.wallpaper.onLoadWallpaperPreview,
+        onSelectKey = actions.wallpaper.onSelectWallpaperKey,
+        onPickLocalPhoto = actions.wallpaper.onPickLocalPhoto,
+        onToggleFavorite = actions.wallpaper.onToggleFavoriteWallpaper,
+        onApplyWallpaper = actions.wallpaper.onApplyWallpaper,
+        onApplyPalette = actions.wallpaper.onApplyPalette,
+        onResetPalette = actions.wallpaper.onResetPalette,
+        onClose = actions.navigation.onCloseWallpaperEngine
+    )
+
+    // Phase 4 & 5 Desktop-Inspired Settings Center
+    HomeSettingsOverlayHost(
+        state = state,
+        actions = actions
+    )
+}
+
+@Composable
+private fun HomeSettingsOverlayHost(
+    state: HomeUiState,
+    actions: HomeScreenActions
+) {
+    val settingsData = SettingsCenterData(
+        phase4 = state.phase4,
+        phase5 = state.phase5,
+        plugins = state.plugins,
+        automationLiveEval = state.automationLiveEval,
+        automationPreviewEval = state.automationPreviewEval,
+        hasNotificationAccess = state.notificationFeed.hasPermission || state.mediaState.hasPermission,
+        hasContactsPermission = state.hasContactsPermission,
+        hasCalendarPermission = state.hasCalendarPermission,
+        showDockLabels = state.settings.showDockLabels,
+        extractedPalette = state.previewPalette ?: state.desktopSettings.customPalette,
+        installedApps = state.allApps,
+        pendingBackup = state.pendingBackupPreview,
+        diagnostics = state.diagnostics,
+        writeSettingsState = state.writeSettingsState
+    )
+    val settingsActions = remember(actions) {
+        SettingsCenterActions(
+            onSelectThemeMode = actions.customization.onSelectThemeMode,
+            onApplyThemePreset = actions.customization.onApplyThemePreset,
+            onUpdateCustomThemeSpec = actions.customization.onUpdateCustomThemeSpec,
+            onSaveCustomTheme = actions.customization.onSaveCustomTheme,
+            onDeleteSavedTheme = actions.customization.onDeleteSavedTheme,
+            onApplyExtractedPalette = actions.customization.onApplyExtractedPaletteFromSettings,
+            onImportThemeJson = actions.customization.onImportThemeJson,
+            onExportThemeJson = actions.customization.onExportThemeJson,
+            onUpdateAppearance = actions.customization.onUpdateAppearance,
+            onUpdateHomeLayout = actions.customization.onUpdateHomeLayout,
+            onRestoreDefaultLayout = actions.customization.onRestoreDefaultLayout,
+            onUpdateDockAdvanced = actions.customization.onUpdateDockAdvanced,
+            onToggleDockLabels = actions.customization.onToggleDockLabels,
+            onUpdateMotion = actions.customization.onUpdateMotion,
+            onUpdateGestures = actions.customization.onUpdateGestures,
+            onTogglePlugin = actions.shellPhase5.onTogglePlugin,
+            onToggleAutomationGlobal = actions.shellPhase5.onToggleAutomationGlobal,
+            onToggleAutomationRule = actions.shellPhase5.onToggleAutomationRule,
+            onEvaluateAutomationNow = actions.shellPhase5.onEvaluateAutomationNow,
+            onUpdateFloatingUtilities = actions.shellPhase5.onUpdateFloatingUtilities,
+            onUpdatePrivacyControls = actions.shellPhase5.onUpdatePrivacyControls,
+            onOpenNotificationAccess = actions.widgetsAndMedia.onRequestMediaAccess,
+            onRequestContactsPermission = actions.shellPhase5.onRequestContactsPermission,
+            onRequestCalendarPermission = actions.widgetsAndMedia.onRequestCalendarPermission,
+            onExportBackup = actions.customization.onExportBackup,
+            onImportBackup = actions.customization.onImportBackup,
+            onConfirmRestoreBackup = actions.customization.onConfirmRestoreBackup,
+            onDismissBackupPreview = actions.customization.onDismissBackupPreview,
+            onResetAll = actions.customization.onResetAllPhase4,
+            onOpenWriteSettings = actions.systemControl.onOpenWriteSettings,
+            onRecheckWriteSettings = actions.systemControl.onRecheckWriteSettings,
+            onRefreshDiagnostics = actions.systemControl.onRefreshDiagnostics,
+            onSetDefaultLauncher = actions.drawerAndDock.onSetDefaultLauncher,
+            onOpenAppDetails = actions.systemControl.onOpenAppDetails,
+            onOpenBatterySettings = actions.systemControl.onOpenBatterySettings,
+            onOpenSystemSettings = actions.systemControl.onOpenSystemSettings,
+            onClose = actions.navigation.onCloseSettingsCenter
+        )
+    }
+
+    SettingsCenterOverlay(
+        visible = state.isSettingsOpen,
+        data = settingsData,
+        actions = settingsActions,
+        initialCategory = state.settingsInitialCategory
+    )
+}
+
+@Composable
+private fun HomeSecondaryOverlays(
+    state: HomeUiState,
+    actions: HomeScreenActions
+) {
+    // Phase 5 Advanced System Monitor
+    SystemMonitorOverlay(
+        visible = state.isSystemMonitorOpen,
+        status = state.status,
+        memoryHistory = state.memoryHistory,
+        refreshInterval = state.phase5.monitorRefresh,
+        onSelectRefreshInterval = actions.shellPhase5.onSelectMonitorRefresh,
+        onRefreshNow = actions.shellPhase5.onRefreshSystemStatus,
+        onClose = actions.navigation.onCloseSystemMonitor
+    )
+
+    // Phase 5 Privacy-First Notification Center
+    NotificationCenterOverlay(
+        visible = state.isNotificationCenterOpen,
+        feed = state.notificationFeed,
+        groupedByApp = state.phase5.groupNotificationsByApp,
+        redactSensitive = state.phase5.privacy.redactSensitiveContent,
+        onToggleGrouped = actions.shellPhase5.onToggleGroupNotifications,
+        onToggleEnabled = { enabled ->
+            actions.shellPhase5.onUpdatePrivacyControls(
+                state.phase5.privacy.copy(notificationsEnabled = enabled)
+            )
+        },
+        onToggleRedact = { redact ->
+            actions.shellPhase5.onUpdatePrivacyControls(
+                state.phase5.privacy.copy(redactSensitiveContent = redact)
+            )
+        },
+        onOpenPermissionSettings = actions.widgetsAndMedia.onRequestMediaAccess,
+        onOpenNotification = actions.shellPhase5.onOpenNotification,
+        onDismissNotification = actions.shellPhase5.onDismissNotification,
+        onClearAll = actions.shellPhase5.onClearAllNotifications,
+        onClose = actions.navigation.onCloseNotificationCenter
+    )
+
+    // Phase 5 Media Center
+    MediaCenterOverlay(
+        visible = state.isMediaCenterOpen,
+        mediaState = state.mediaState,
+        enabledByUser = state.phase5.privacy.mediaCenterEnabled,
+        onRequestMediaAccess = actions.widgetsAndMedia.onRequestMediaAccess,
+        onPrev = actions.widgetsAndMedia.onMediaPrev,
+        onTogglePlayPause = actions.widgetsAndMedia.onMediaToggle,
+        onNext = actions.widgetsAndMedia.onMediaNext,
+        onSeekTo = actions.widgetsAndMedia.onMediaSeekTo,
+        onClose = actions.navigation.onCloseMediaCenter
+    )
+
+    // Phase 5 External Display Desktop Mode
+    DesktopModeOverlay(
+        visible = state.isDesktopModeOpen,
+        desktopState = state.desktopModeState,
+        autoLaunch = state.phase5.desktopPresentationAutoLaunch,
+        onToggleEnabled = { enabled ->
+            actions.shellPhase5.onUpdatePrivacyControls(
+                state.phase5.privacy.copy(desktopModeEnabled = enabled)
+            )
+        },
+        onToggleAutoLaunch = actions.shellPhase5.onToggleDesktopAutoLaunch,
+        onRefreshDisplays = actions.shellPhase5.onRefreshDisplays,
+        onLaunchOnDisplay = actions.shellPhase5.onLaunchDesktopPresentation,
+        onStopPresentation = actions.shellPhase5.onStopDesktopPresentation,
+        onClose = actions.navigation.onCloseDesktopMode
+    )
+
+    // Phase 2 & 5 Full-screen Application Drawer + Smart Search
+    HomeAppDrawerHost(
+        state = state,
+        actions = actions
+    )
+}
+
+@Composable
+private fun HomeAppDrawerHost(
+    state: HomeUiState,
+    actions: HomeScreenActions
+) {
+    val smartResults = remember(
+        state.searchQuery,
+        state.allApps,
+        state.phase5.privacy.contactsSearchEnabled,
+        state.hasContactsPermission
+    ) {
+        actions.drawerAndDock.onBuildSmartSearch(state.searchQuery)
+    }
+
+    AppDrawerOverlay(
+        visible = state.isDrawerOpen,
+        apps = state.allApps,
+        settings = state.settings,
+        searchQuery = state.searchQuery,
+        selectedCategory = state.selectedCategory,
+        showHiddenOnly = state.showHiddenOnly,
+        onSearchQueryChange = actions.drawerAndDock.onSearchQueryChange,
+        onSubmitSearch = actions.drawerAndDock.onSubmitSearch,
+        onClearSearchHistory = actions.drawerAndDock.onClearSearchHistory,
+        onCategoryChange = actions.drawerAndDock.onCategoryChange,
+        onSortChange = actions.drawerAndDock.onSortChange,
+        onToggleShowHidden = actions.drawerAndDock.onToggleShowHidden,
+        onLoadIcon = actions.drawerAndDock.onLoadIcon,
+        onLaunchApp = { app -> actions.drawerAndDock.onLaunchApp(app.packageName) },
+        onToggleFavorite = actions.drawerAndDock.onToggleFavorite,
+        onToggleDock = actions.drawerAndDock.onToggleDockPin,
+        onToggleHidden = actions.drawerAndDock.onToggleHidden,
+        onOpenAppInfo = actions.drawerAndDock.onOpenAppInfo,
+        smartSearchResults = smartResults,
+        onSmartResultClick = actions.drawerAndDock.onSmartResultClick,
+        onClose = actions.navigation.onCloseDrawer
+    )
 }
 
 /**
