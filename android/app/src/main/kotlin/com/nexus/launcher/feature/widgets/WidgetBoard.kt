@@ -277,7 +277,7 @@ private fun WidgetHostCard(
                 if (!isEditMode) return@pointerInput
                 detectDragGesturesAfterLongPress(
                     onDragStart = { cumulativeDrag = 0f },
-                    onVerticalDrag = { _, dragAmount -> cumulativeDrag += dragAmount },
+                    onDrag = { change, dragAmount -> change.consume(); cumulativeDrag += dragAmount.y },
                     onDragEnd = {
                         if (cumulativeDrag < -60f && index > 0) onMove(index, index - 1)
                         else if (cumulativeDrag > 60f && index < totalCount - 1) onMove(index, index + 1)
