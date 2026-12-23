@@ -1,5 +1,6 @@
 package com.nexus.launcher.feature.widgets
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,9 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import com.nexus.launcher.core.data.BuiltInWidgetKind
 import com.nexus.launcher.core.data.DeviceStatus
 import com.nexus.launcher.core.data.LauncherWidgetConfig
@@ -54,6 +57,8 @@ import com.nexus.launcher.core.design.NexusPrimaryButton
 import com.nexus.launcher.core.design.NexusSlider
 import com.nexus.launcher.core.design.NexusSwitch
 import com.nexus.launcher.core.design.NexusTokens
+import com.nexus.launcher.core.motion.LocalNexusMotion
+import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import com.nexus.launcher.core.widgets.AppWidgetHostManager
 import java.time.LocalDateTime
@@ -113,8 +118,8 @@ fun WidgetBoard(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(14.dp))
-                    .background(NexusTokens.glassSurface(theme, appearance.surfaceOpacity))
-                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(14.dp))
+                    .background(NexusTokens.cardSurfaceBrush(theme, appearance.surfaceOpacity))
+                    .border(1.dp, NexusTokens.glassBorderBrush(theme, accentTint = true), RoundedCornerShape(14.dp))
                     .clickable { showAddDialog = true }
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -134,8 +139,8 @@ fun WidgetBoard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(NexusTokens.CardCornerRadius))
-                    .background(NexusTokens.widgetSurface(theme, appearance.surfaceOpacity))
-                    .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(NexusTokens.CardCornerRadius))
+                    .background(NexusTokens.cardSurfaceBrush(theme, appearance.surfaceOpacity))
+                    .border(1.dp, NexusTokens.glassBorderBrush(theme, accentTint = false), RoundedCornerShape(NexusTokens.CardCornerRadius))
                     .clickable { showAddDialog = true }
                     .padding(20.dp)
             ) {
@@ -260,27 +265,57 @@ private fun WidgetHostCard(
     content: @Composable () -> Unit
 ) {
     val theme = LocalNexusThemeSpec.current
+    val motion = LocalNexusMotion.current
+    var isDragging by remember { mutableStateOf(false) }
     var cumulativeDrag by remember { mutableFloatStateOf(0f) }
+    val dragScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.035f else 1f,
+        animationSpec = MotionEngine.tileScaleSpec(motion.config, motion.systemScale),
+        label = "widget-drag-scale"
+    )
     val shape = RoundedCornerShape(widget.cornerRadiusDp.dp)
+    val cardBrush = remember(theme, widget.bgOpacity) {
+        NexusTokens.cardSurfaceBrush(theme, widget.bgOpacity)
+    }
+    val borderBrush = remember(theme, isEditMode, isDragging) {
+        NexusTokens.glassBorderBrush(theme, accentTint = isEditMode || isDragging)
+    }
 
     Box(
         modifier = modifier
+            .zIndex(if (isDragging) 2f else 0f)
+            .graphicsLayer {
+                translationY = if (isDragging) cumulativeDrag.coerceIn(-48f, 48f) else 0f
+                scaleX = dragScale
+                scaleY = dragScale
+                shadowElevation = if (isDragging) 14.dp.toPx() else 0f
+                this.shape = shape
+                clip = false
+            }
             .height(widget.heightDp.dp)
             .clip(shape)
-            .background(NexusTokens.widgetSurface(theme, widget.bgOpacity))
+            .background(cardBrush)
             .border(
                 width = 1.dp,
-                color = if (isEditMode) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme),
+                brush = borderBrush,
                 shape = shape
             )
             .pointerInput(index, totalCount, isEditMode) {
                 if (!isEditMode) return@pointerInput
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { cumulativeDrag = 0f },
-                    onDrag = { change, dragAmount -> change.consume(); cumulativeDrag += dragAmount.y },
+                    onDragStart = {
+                        isDragging = true
+                        cumulativeDrag = 0f
+                    },
+                    onVerticalDrag = { _, dragAmount -> cumulativeDrag += dragAmount },
+                    onDragCancel = {
+                        isDragging = false
+                        cumulativeDrag = 0f
+                    },
                     onDragEnd = {
                         if (cumulativeDrag < -60f && index > 0) onMove(index, index - 1)
                         else if (cumulativeDrag > 60f && index < totalCount - 1) onMove(index, index + 1)
+                        isDragging = false
                         cumulativeDrag = 0f
                     }
                 )

@@ -1,5 +1,6 @@
 package com.nexus.launcher.core.design
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.theme.NexusThemeSpec
@@ -128,13 +129,67 @@ object NexusTokens {
         if (theme.isDark) Color.Black.copy(alpha = ScrimAlphaDark)
         else Color(0xFF11131A).copy(alpha = ScrimAlphaLight)
 
-    fun wallpaperDimOverlay(theme: NexusThemeSpec, dim: Float = DefaultWallpaperDim): Color =
+    fun wallpaperDimOverlay(theme: NexusThemeSpec, dim: Float = DefaultWallpaperDim): Color {
+        val clamped = dim.coerceIn(0f, 0.78f)
         if (theme.isDark) {
-            theme.background.copy(alpha = dim.coerceIn(0f, 0.78f))
-        } else {
-            val lightAlpha = (0.48f + dim * 0.40f).coerceIn(0.35f, 0.84f)
-            theme.background.copy(alpha = lightAlpha)
+            return if (clamped <= 0.01f) Color.Transparent else theme.background.copy(alpha = clamped)
         }
+        val lightAlpha = (0.48f + clamped * 0.40f).coerceIn(0.35f, 0.84f)
+        return theme.background.copy(alpha = lightAlpha)
+    }
+
+    /**
+     * Lightweight GPU-friendly frosted glass sheen using vertical/diagonal gradients instead
+     * of expensive full-screen RenderEffect blur passes (optimal for 120Hz AMOLED rendering).
+     */
+    fun panelSurfaceBrush(theme: NexusThemeSpec, alpha: Float = 0.90f): Brush {
+        val base = panelBackground(theme, alpha)
+        val topHighlight = if (theme.isDark) {
+            theme.elevatedSurface.copy(alpha = (alpha + 0.04f).coerceAtMost(0.96f))
+        } else {
+            Color.White.copy(alpha = (alpha + 0.05f).coerceAtMost(0.98f))
+        }
+        return Brush.verticalGradient(colors = listOf(topHighlight, base))
+    }
+
+    fun cardSurfaceBrush(theme: NexusThemeSpec, opacity: Float = DefaultWidgetOpacity): Brush {
+        val base = widgetSurface(theme, opacity)
+        val topSheen = if (theme.isDark) {
+            theme.elevatedSurface.copy(alpha = (opacity * 0.92f).coerceIn(0.34f, 0.95f))
+        } else {
+            Color.White.copy(alpha = opacity.coerceIn(0.74f, 0.98f))
+        }
+        return Brush.verticalGradient(colors = listOf(topSheen, base))
+    }
+
+    fun dockSurfaceBrush(theme: NexusThemeSpec, opacity: Float = DefaultDockOpacity): Brush {
+        val base = dockSurface(theme, opacity)
+        val sheen = if (theme.isDark) {
+            theme.elevatedSurface.copy(alpha = (opacity + 0.08f).coerceIn(0.45f, 0.97f))
+        } else {
+            Color.White.copy(alpha = opacity.coerceIn(0.76f, 0.98f))
+        }
+        return Brush.verticalGradient(colors = listOf(sheen, base))
+    }
+
+    /** Subtle Hyprland-inspired luminous top-edge hairline border with controlled accent fade. */
+    fun glassBorderBrush(theme: NexusThemeSpec, accentTint: Boolean = false): Brush {
+        val topColor = when {
+            accentTint -> theme.primary.copy(alpha = if (theme.isDark) 0.44f else 0.36f)
+            theme.isDark -> Color.White.copy(alpha = 0.16f)
+            else -> Color(0xFF11131A).copy(alpha = 0.14f)
+        }
+        val midColor = if (accentTint) theme.secondary.copy(alpha = 0.18f) else theme.border
+        val bottomColor = if (theme.isDark) Color.White.copy(alpha = 0.05f) else Color(0xFF11131A).copy(alpha = 0.06f)
+        return Brush.verticalGradient(colors = listOf(topColor, midColor, bottomColor))
+    }
+
+    fun activeTileBrush(theme: NexusThemeSpec): Brush = Brush.verticalGradient(
+        colors = listOf(
+            theme.primary.copy(alpha = ActiveTileBgAlpha + 0.05f),
+            theme.secondary.copy(alpha = ActiveTileBgAlpha - 0.04f)
+        )
+    )
 
     fun activeTileFill(theme: NexusThemeSpec): Color = theme.primary.copy(alpha = ActiveTileBgAlpha)
     fun activeTileBorder(theme: NexusThemeSpec): Color = theme.primary.copy(alpha = ActiveTileBorderAlpha)

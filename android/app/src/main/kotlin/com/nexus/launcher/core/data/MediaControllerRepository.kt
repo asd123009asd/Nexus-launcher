@@ -10,8 +10,10 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.provider.Settings
 import android.util.LruCache
+import androidx.compose.runtime.Immutable
 import androidx.core.app.NotificationManagerCompat
 
+@Immutable
 data class MediaPlaybackState(
     val hasPermission: Boolean = false,
     val hasActiveSession: Boolean = false,
@@ -79,7 +81,9 @@ class MediaControllerRepository(private val context: Context) {
                 val rawArt = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                     ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 val art = if (rawArt != null) {
-                    artCache.put(cacheKey, rawArt)
+                    if (artCache.get(cacheKey) !== rawArt) {
+                        artCache.put(cacheKey, rawArt)
+                    }
                     rawArt
                 } else {
                     artCache.get(cacheKey)

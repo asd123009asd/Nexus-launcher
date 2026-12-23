@@ -1,5 +1,6 @@
 package com.nexus.launcher.core.data
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 enum class QuickTileId(val label: String) {
@@ -22,6 +23,7 @@ enum class BuiltInWidgetKind(val label: String, val defaultHeightDp: Int) {
     APP_WIDGET("Android Widget", 180)
 }
 
+@Immutable
 data class LauncherWidgetConfig(
     val id: String,
     val kind: BuiltInWidgetKind,
@@ -36,6 +38,7 @@ data class LauncherWidgetConfig(
     val labelOverride: String = ""
 )
 
+@Immutable
 data class ExtractedPalette(
     val name: String,
     val dominantArgb: Long,
@@ -61,6 +64,7 @@ enum class WallpaperPresetId(
     val secondaryArgb: Long
 ) {
     OBSIDIAN_RIDGES("Obsidian Ridges", "AMOLED Minimal", 0xFF050507, 0xFF101925, 0xFF080A10, 0xFF82B8E0, 0xFF8E9BFF),
+    HYPRLAND_NEON("Hyprland Neon", "end4-pC AMOLED", 0xFF040407, 0xFF141028, 0xFF060912, 0xFF9D7CF8, 0xFF62D8F5),
     MIDNIGHT_AURORA("Midnight Aurora", "Soft Cyan Glow", 0xFF04060A, 0xFF0D2834, 0xFF07090F, 0xFF6DD5C3, 0xFF7FA8F8),
     AMBER_ECLIPSE("Amber Eclipse", "Warm OLED Dusk", 0xFF060506, 0xFF281910, 0xFF0B0706, 0xFFE6B17E, 0xFFB88868),
     SAGE_GLASS("Sage Glass", "Quickshell Calm", 0xFF050706, 0xFF14241E, 0xFF060807, 0xFF8FC7A9, 0xFF7BA9C9),
@@ -73,6 +77,7 @@ enum class WallpaperTarget {
     BOTH
 }
 
+@Immutable
 data class WeatherLocationConfig(
     val label: String = "",
     val latitude: Double? = null,
@@ -81,6 +86,7 @@ data class WeatherLocationConfig(
     val isConfigured: Boolean get() = latitude != null && longitude != null && label.isNotBlank()
 }
 
+@Immutable
 data class DesktopExperienceSettings(
     // Control Center
     val quickTileOrder: List<QuickTileId> = QuickTileId.entries,

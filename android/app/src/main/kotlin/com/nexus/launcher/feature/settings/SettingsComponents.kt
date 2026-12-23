@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,14 +37,17 @@ fun SettingsSectionCard(
     val appearance = LocalNexusAppearance.current
     val shape = RoundedCornerShape(appearance.cornerRadiusDp.coerceIn(12, 28).dp)
     val borderWidth = appearance.borderThicknessDp.coerceIn(0f, 2f).dp
+    val surfaceOpacity = appearance.surfaceOpacity.coerceIn(0.65f, 0.96f)
+    val cardBrush = remember(theme, surfaceOpacity) { NexusTokens.cardSurfaceBrush(theme, surfaceOpacity) }
+    val cardBorderBrush = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = false) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(NexusTokens.glassSurface(theme, appearance.surfaceOpacity.coerceIn(0.65f, 0.96f)))
+            .background(cardBrush)
             .then(
-                if (borderWidth > 0.dp) Modifier.border(borderWidth, NexusTokens.borderColor(theme), shape)
+                if (borderWidth > 0.dp) Modifier.border(borderWidth, cardBorderBrush, shape)
                 else Modifier
             )
             .padding(appearance.cardPaddingDp.coerceIn(12, 22).dp),
@@ -136,14 +140,18 @@ fun SelectableOptionChip(
 ) {
     val theme = LocalNexusThemeSpec.current
     val shape = RoundedCornerShape(NexusTokens.ChipCornerRadius)
+    val activeBrush = remember(theme) { NexusTokens.activeTileBrush(theme) }
+    val activeBorderBrush = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = true) }
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) NexusTokens.activeTileFill(theme) else NexusTokens.innerCardFill(theme))
-            .border(
-                width = 1.dp,
-                color = if (selected) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme),
-                shape = shape
+            .then(
+                if (selected) Modifier.background(activeBrush)
+                else Modifier.background(NexusTokens.innerCardFill(theme))
+            )
+            .then(
+                if (selected) Modifier.border(1.dp, activeBorderBrush, shape)
+                else Modifier.border(1.dp, NexusTokens.borderColor(theme), shape)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 7.dp),

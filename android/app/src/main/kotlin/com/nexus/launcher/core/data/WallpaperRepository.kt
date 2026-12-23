@@ -80,7 +80,7 @@ class WallpaperRepository(private val context: Context) {
                 key.startsWith("file:") -> {
                     val file = resolveLocalFile(key) ?: return@withContext null
                     if (!file.exists()) return@withContext null
-                    decodeScaledFile(file, targetWidth, targetHeight)
+                    decodeScaledFile(file, targetWidth, targetHeight, preferRgb565 = true)
                 }
                 else -> null
             }
@@ -165,11 +165,19 @@ class WallpaperRepository(private val context: Context) {
         }.getOrNull()
     }
 
-    private fun decodeScaledFile(file: File, reqW: Int, reqH: Int): Bitmap? {
+    private fun decodeScaledFile(
+        file: File,
+        reqW: Int,
+        reqH: Int,
+        preferRgb565: Boolean = false
+    ): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqW, reqH)
+            if (preferRgb565) {
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
         }
         return BitmapFactory.decodeFile(file.absolutePath, opts)
     }

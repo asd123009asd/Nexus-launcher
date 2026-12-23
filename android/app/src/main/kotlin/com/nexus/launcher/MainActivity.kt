@@ -21,6 +21,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,6 +57,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        hideSystemStatusBar()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -246,6 +250,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        hideSystemStatusBar()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            hideSystemStatusBar()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        showSystemStatusBar()
+    }
+
+    private fun hideSystemStatusBar() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+    }
+
+    private fun showSystemStatusBar() {
+        WindowCompat.getInsetsController(window, window.decorView)
+            .show(WindowInsetsCompat.Type.statusBars())
+    }
+
     @Composable
     private fun rememberHomeScreenActions(
         app: NexusApplication,
@@ -295,6 +328,7 @@ class MainActivity : ComponentActivity() {
             ),
             drawerAndDock = HomeDrawerAndDockActions(
                 onLoadIcon = viewModel::loadIconBitmap,
+                onGetCachedIcon = viewModel::getCachedIcon,
                 onToggleClockFormat = viewModel::toggleClockFormat,
                 onSearchQueryChange = viewModel::updateSearchQuery,
                 onSubmitSearch = viewModel::submitSearch,

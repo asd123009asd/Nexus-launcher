@@ -1,10 +1,14 @@
 package com.nexus.launcher.feature.controlcenter
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,6 +127,9 @@ fun ControlCenterOverlay(
         val orderedTiles = desktopSettings.quickTileOrder
         val visibleTiles = orderedTiles.filterNot { it in desktopSettings.hiddenQuickTiles }
         val panelShape = RoundedCornerShape(NexusTokens.PanelCornerRadius)
+        val panelBrush = remember(theme) { NexusTokens.panelSurfaceBrush(theme, 0.91f) }
+        val panelBorderBrush = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = true) }
+        val cardBorderBrush = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = false) }
 
         Box(
             modifier = Modifier
@@ -138,14 +145,13 @@ fun ControlCenterOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
                     .navigationBarsPadding()
                     .displayCutoutPadding()
                     .padding(horizontal = NexusTokens.PanelOuterPadding, vertical = 10.dp)
                     .heightIn(max = 760.dp)
                     .clip(panelShape)
-                    .background(NexusTokens.panelBackground(theme, 0.91f))
-                    .border(1.dp, borderColor, panelShape)
+                    .background(panelBrush)
+                    .border(1.dp, panelBorderBrush, panelShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -297,7 +303,7 @@ fun ControlCenterOverlay(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(innerFill)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -444,7 +450,7 @@ fun ControlCenterOverlay(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(innerFill)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -480,7 +486,7 @@ fun ControlCenterOverlay(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(innerFill)
-                            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                            .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -667,16 +673,46 @@ private fun QuickTileCard(
         QuickTileId.BATTERY -> if (status.isCharging) "Charging" else "Battery"
     }
 
+    val motion = LocalNexusMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = MotionEngine.tileScaleSpec(motion.config, motion.systemScale),
+        label = "quickTileScale"
+    )
+    val durMs = (MotionEngine.effectiveDurationMs(motion.config, motion.systemScale) * 0.65f)
+        .toInt()
+        .coerceIn(0, 180)
+    val iconTint by animateColorAsState(
+        targetValue = if (active) theme.primary else theme.textSecondary,
+        animationSpec = tween(durMs, easing = MotionEngine.HyprlandEasing),
+        label = "quickTileTint"
+    )
     val shape = RoundedCornerShape(NexusTokens.TileCornerRadius)
-    val bg = if (active) NexusTokens.activeTileFill(theme) else NexusTokens.innerCardFill(theme)
-    val borderColor = if (active) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme)
+    val activeBrush = remember(theme) { NexusTokens.activeTileBrush(theme) }
+    val activeBorderBrush = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = true) }
 
     Row(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(shape)
-            .background(bg)
-            .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
+            .then(
+                if (active) Modifier.background(activeBrush)
+                else Modifier.background(NexusTokens.innerCardFill(theme))
+            )
+            .then(
+                if (active) Modifier.border(1.dp, activeBorderBrush, shape)
+                else Modifier.border(1.dp, NexusTokens.borderColor(theme), shape)
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -684,7 +720,7 @@ private fun QuickTileCard(
         Icon(
             imageVector = tileIcon(tile, status),
             contentDescription = tile.label,
-            tint = if (active) theme.primary else theme.textSecondary,
+            tint = iconTint,
             modifier = Modifier.size(18.dp)
         )
         Column(modifier = Modifier.weight(1f)) {

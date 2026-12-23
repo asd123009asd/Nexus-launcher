@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.nexus.launcher.core.data.FloatingUtilitiesConfig
 import com.nexus.launcher.core.data.MediaPlaybackState
+import com.nexus.launcher.core.design.NexusTokens
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 import com.nexus.launcher.feature.media.FloatingMiniPlayer
 
@@ -83,35 +85,38 @@ fun FloatingUtilitiesLayer(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (config.clockOverlayEnabled) {
+                    val clockBrush = remember(theme) { NexusTokens.cardSurfaceBrush(theme, 0.85f) }
+                    val clockBorder = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = true) }
                     Text(
                         text = timeText,
                         style = MaterialTheme.typography.labelLarge,
                         color = theme.primary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(theme.surface.copy(alpha = 0.85f))
-                            .border(1.dp, theme.border, RoundedCornerShape(12.dp))
+                            .background(clockBrush)
+                            .border(1.dp, clockBorder, RoundedCornerShape(12.dp))
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                     )
                 }
                 if (config.searchShortcutEnabled) {
-                    UtilityChip(Icons.Rounded.Search, "Search", config.compactMode, onOpenSearch)
+                    UtilityChip(Icons.Rounded.Search, "Search", config.compactMode, false, onOpenSearch)
                 }
                 if (config.quickSettingsShortcutEnabled) {
-                    UtilityChip(Icons.Rounded.Tune, "Controls", config.compactMode, onOpenControlCenter)
+                    UtilityChip(Icons.Rounded.Tune, "Controls", config.compactMode, false, onOpenControlCenter)
                 }
                 if (config.quickActionsEnabled) {
                     config.quickActionIds.forEach { actionId ->
                         when (actionId) {
-                            "monitor" -> UtilityChip(Icons.Rounded.Memory, "Monitor", config.compactMode, onOpenMonitor)
+                            "monitor" -> UtilityChip(Icons.Rounded.Memory, "Monitor", config.compactMode, false, onOpenMonitor)
                             "notifications" -> UtilityChip(
                                 Icons.Rounded.Notifications,
                                 if (unreadNotificationCount > 0) "Alerts ($unreadNotificationCount)" else "Alerts",
                                 config.compactMode,
+                                unreadNotificationCount > 0,
                                 onOpenNotifications
                             )
-                            "media" -> UtilityChip(Icons.Rounded.MusicNote, "Media", config.compactMode, onOpenMedia)
-                            "desktop" -> UtilityChip(Icons.Rounded.DesktopWindows, "Desktop", config.compactMode, onOpenDesktop)
+                            "media" -> UtilityChip(Icons.Rounded.MusicNote, "Media", config.compactMode, mediaState.isPlaying, onOpenMedia)
+                            "desktop" -> UtilityChip(Icons.Rounded.DesktopWindows, "Desktop", config.compactMode, false, onOpenDesktop)
                         }
                     }
                 }
@@ -125,14 +130,17 @@ private fun UtilityChip(
     icon: ImageVector,
     label: String,
     compact: Boolean,
+    highlight: Boolean,
     onClick: () -> Unit
 ) {
     val theme = LocalNexusThemeSpec.current
+    val chipBrush = remember(theme) { NexusTokens.cardSurfaceBrush(theme, 0.85f) }
+    val chipBorder = remember(theme, highlight) { NexusTokens.glassBorderBrush(theme, accentTint = highlight) }
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(theme.surface.copy(alpha = 0.85f))
-            .border(1.dp, theme.border, RoundedCornerShape(12.dp))
+            .background(chipBrush)
+            .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 6.dp else 7.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),

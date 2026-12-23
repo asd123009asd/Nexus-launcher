@@ -50,6 +50,7 @@ data class HomeNavigationActions(
 @Immutable
 data class HomeDrawerAndDockActions(
     val onLoadIcon: suspend (String) -> ImageBitmap?,
+    val onGetCachedIcon: (String) -> ImageBitmap? = { null },
     val onToggleClockFormat: () -> Unit,
     val onSearchQueryChange: (String) -> Unit,
     val onSubmitSearch: (String) -> Unit,

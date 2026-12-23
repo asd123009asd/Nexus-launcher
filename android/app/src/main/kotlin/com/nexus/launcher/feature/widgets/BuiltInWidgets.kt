@@ -64,18 +64,32 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val WIDGET_TIME_24H: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val WIDGET_TIME_12H: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm")
+private val WIDGET_PERIOD_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("a")
+private val WIDGET_FULL_DAY_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, MMM d")
+private val WIDGET_WEEKDAY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE")
+private val WIDGET_MONTH_DAY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d")
+private val WIDGET_YEAR_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy")
+private val WIDGET_MONTH_YEAR_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
+private val WIDGET_EVENT_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE HH:mm")
+private val CALENDAR_WEEK_HEADERS = listOf("M", "T", "W", "T", "F", "S", "S")
+private val ANALOG_TICK_COS = FloatArray(12) { i -> cos((i * 30.0 - 90.0) * (PI / 180.0)).toFloat() }
+private val ANALOG_TICK_SIN = FloatArray(12) { i -> sin((i * 30.0 - 90.0) * (PI / 180.0)).toFloat() }
+
 @Composable
 fun DigitalClockWidgetContent(
     now: LocalDateTime,
     config: LauncherWidgetConfig
 ) {
     val theme = LocalNexusThemeSpec.current
-    val pattern = if (config.use24Hour) "HH:mm" else "h:mm"
-    val timeText = remember(now, pattern) { now.format(DateTimeFormatter.ofPattern(pattern)) }
-    val period = remember(now, config.use24Hour) {
-        if (config.use24Hour) "" else now.format(DateTimeFormatter.ofPattern("a"))
+    val timeText = remember(now, config.use24Hour) {
+        now.format(if (config.use24Hour) WIDGET_TIME_24H else WIDGET_TIME_12H)
     }
-    val dateText = remember(now) { now.format(DateTimeFormatter.ofPattern("EEEE, MMM d")) }
+    val period = remember(now, config.use24Hour) {
+        if (config.use24Hour) "" else now.format(WIDGET_PERIOD_FMT)
+    }
+    val dateText = remember(now) { now.format(WIDGET_FULL_DAY_DATE_FMT) }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -136,19 +150,14 @@ fun AnalogClockWidgetContent(
                 style = Stroke(width = 2.2f)
             )
             for (i in 0 until 12) {
-                val angle = (i * 30.0 - 90.0) * (PI / 180.0)
+                val c = ANALOG_TICK_COS[i]
+                val s = ANALOG_TICK_SIN[i]
                 val inner = radius - if (i % 3 == 0) 14f else 9f
                 val outer = radius - 5f
                 drawLine(
                     color = if (i % 3 == 0) onSurface else muted.copy(alpha = 0.50f),
-                    start = Offset(
-                        center.x + (inner * cos(angle)).toFloat(),
-                        center.y + (inner * sin(angle)).toFloat()
-                    ),
-                    end = Offset(
-                        center.x + (outer * cos(angle)).toFloat(),
-                        center.y + (outer * sin(angle)).toFloat()
-                    ),
+                    start = Offset(center.x + inner * c, center.y + inner * s),
+                    end = Offset(center.x + outer * c, center.y + outer * s),
                     strokeWidth = if (i % 3 == 0) 2.8f else 1.6f,
                     cap = StrokeCap.Round
                 )
@@ -180,20 +189,23 @@ fun AnalogClockWidgetContent(
             drawCircle(color = primary, radius = 4.2f, center = center)
         }
 
+        val weekdayLabel = remember(now) { now.format(WIDGET_WEEKDAY_FMT) }
+        val monthDayLabel = remember(now) { now.format(WIDGET_MONTH_DAY_FMT) }
+        val yearLabel = remember(now) { now.format(WIDGET_YEAR_FMT) }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                text = now.format(DateTimeFormatter.ofPattern("EEEE")),
+                text = weekdayLabel,
                 style = MaterialTheme.typography.titleMedium,
                 color = onSurface
             )
             Text(
-                text = now.format(DateTimeFormatter.ofPattern("MMMM d")),
+                text = monthDayLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 color = primary
             )
             if (config.showSecondsOrSubtitle) {
                 Text(
-                    text = now.format(DateTimeFormatter.ofPattern("yyyy")),
+                    text = yearLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = muted
                 )
@@ -211,9 +223,9 @@ fun CalendarWidgetContent(
 ) {
     val theme = LocalNexusThemeSpec.current
     val month = remember(today) { YearMonth.from(today) }
+    val monthLabel = remember(month) { month.format(WIDGET_MONTH_YEAR_FMT) }
     val firstDayOffset = remember(month) { month.atDay(1).dayOfWeek.value - 1 } // Mon = 0
     val daysInMonth = month.lengthOfMonth()
-    val weekHeaders = listOf("M", "T", "W", "T", "F", "S", "S")
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -225,7 +237,7 @@ fun CalendarWidgetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = month.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+                text = monthLabel,
                 style = MaterialTheme.typography.titleMedium,
                 color = theme.textPrimary
             )
@@ -241,7 +253,7 @@ fun CalendarWidgetContent(
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(modifier = Modifier.fillMaxWidth()) {
-                weekHeaders.forEach { d ->
+                CALENDAR_WEEK_HEADERS.forEach { d ->
                     Text(
                         text = d,
                         style = MaterialTheme.typography.labelSmall,
@@ -284,11 +296,11 @@ fun CalendarWidgetContent(
 
         if (hasCalendarPermission && upcomingEvents.isNotEmpty()) {
             val next = upcomingEvents.first()
+            val eventTime = remember(next.allDay, next.start) {
+                if (next.allDay) "All day" else next.start.format(WIDGET_EVENT_FMT)
+            }
             Text(
-                text = "Next: ${next.title} · ${
-                    if (next.allDay) "All day"
-                    else next.start.format(DateTimeFormatter.ofPattern("EEE HH:mm"))
-                }",
+                text = "Next: ${next.title} · $eventTime",
                 style = MaterialTheme.typography.labelSmall,
                 color = theme.primary,
                 maxLines = 1,
@@ -578,10 +590,10 @@ fun MusicWidgetContent(
                     .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                val art = media.albumArt
-                if (art != null) {
+                val artBitmap = remember(media.albumArt) { media.albumArt?.asImageBitmap() }
+                if (artBitmap != null) {
                     Image(
-                        bitmap = art.asImageBitmap(),
+                        bitmap = artBitmap,
                         contentDescription = media.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

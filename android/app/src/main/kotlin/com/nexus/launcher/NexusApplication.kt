@@ -109,10 +109,17 @@ class NexusApplication : Application() {
         writeSettingsPermissionManager = WriteSettingsPermissionManager(applicationContext)
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_BACKGROUND) {
+        if (
+            level >= TRIM_MEMORY_UI_HIDDEN ||
+            level == TRIM_MEMORY_RUNNING_LOW ||
+            level == TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
             wallpaperRepository.clearThumbnailCache()
+        }
+        if (level >= TRIM_MEMORY_BACKGROUND) {
             mediaRepository.clearArtCache()
             appRepository.evictIcon(null)
         }

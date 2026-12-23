@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +51,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private val NOTIF_TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
 /**
  * Top-anchored floating glass Notification Center matching `demo-notifications.png`:
  * - Same `30dp` panel radius, dimmed scrim, and 220ms slide-down motion as Control Center
@@ -79,6 +80,8 @@ fun NotificationCenterOverlay(
     val borderColor = NexusTokens.borderColor(theme)
     val innerFill = NexusTokens.innerCardFill(theme)
     val panelShape = RoundedCornerShape(NexusTokens.PanelCornerRadius)
+    val panelBrush = remember(theme) { NexusTokens.panelSurfaceBrush(theme, 0.92f) }
+    val panelBorderBrush = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = true) }
 
     AnimatedVisibility(
         visible = visible,
@@ -100,14 +103,13 @@ fun NotificationCenterOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
                     .navigationBarsPadding()
                     .displayCutoutPadding()
                     .padding(horizontal = NexusTokens.PanelOuterPadding, vertical = 10.dp)
                     .heightIn(max = 660.dp)
                     .clip(panelShape)
-                    .background(NexusTokens.panelBackground(theme, 0.92f))
-                    .border(1.dp, borderColor, panelShape)
+                    .background(panelBrush)
+                    .border(1.dp, panelBorderBrush, panelShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -329,9 +331,11 @@ private fun NotificationCardRow(
     onDismiss: () -> Unit
 ) {
     val theme = LocalNexusThemeSpec.current
-    val timeText = Instant.ofEpochMilli(item.postTimeMillis)
-        .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("HH:mm"))
+    val timeText = remember(item.postTimeMillis) {
+        Instant.ofEpochMilli(item.postTimeMillis)
+            .atZone(ZoneId.systemDefault())
+            .format(NOTIF_TIME_FMT)
+    }
 
     Row(
         modifier = Modifier

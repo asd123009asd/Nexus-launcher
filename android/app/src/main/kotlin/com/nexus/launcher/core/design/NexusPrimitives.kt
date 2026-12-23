@@ -1,7 +1,7 @@
 package com.nexus.launcher.core.design
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,11 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -54,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nexus.launcher.core.motion.LocalNexusMotion
+import com.nexus.launcher.core.motion.MotionEngine
 import com.nexus.launcher.core.theme.LocalNexusThemeSpec
 
 /**
@@ -158,6 +159,10 @@ fun NexusSwitch(
     modifier: Modifier = Modifier
 ) {
     val theme = LocalNexusThemeSpec.current
+    val motion = LocalNexusMotion.current
+    val durMs = (MotionEngine.effectiveDurationMs(motion.config, motion.systemScale) * 0.65f)
+        .toInt()
+        .coerceIn(0, 180)
     val offTrack = if (theme.isDark) Color(0xFFA3A5B3).copy(alpha = 0.28f) else Color(0xFF5C6170).copy(alpha = 0.26f)
     val trackColor by animateColorAsState(
         targetValue = when {
@@ -165,12 +170,12 @@ fun NexusSwitch(
             checked -> theme.primary
             else -> offTrack
         },
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = durMs, easing = MotionEngine.HyprlandEasing),
         label = "nexusSwitchTrack"
     )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 20.dp else 4.dp,
-        animationSpec = tween(durationMillis = 160),
+    val thumbProgress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = MotionEngine.switchSpec(motion.config, motion.systemScale),
         label = "nexusSwitchThumb"
     )
 
@@ -195,10 +200,15 @@ fun NexusSwitch(
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
+                .graphicsLayer {
+                    val startPx = 4.dp.toPx()
+                    val endPx = 20.dp.toPx()
+                    translationX = startPx + (endPx - startPx) * thumbProgress
+                    shadowElevation = 2.dp.toPx()
+                    shape = CircleShape
+                    clip = true
+                }
                 .size(16.dp)
-                .shadow(2.dp, CircleShape)
-                .clip(CircleShape)
                 .background(if (checked && theme.primary == Color.White) Color(0xFF050507) else Color.White)
         )
     }
@@ -255,7 +265,6 @@ fun NexusSecondaryButton(
     val theme = LocalNexusThemeSpec.current
     val shape = RoundedCornerShape(12.dp)
     val bg = if (accentHighlight) NexusTokens.activeTileFill(theme) else NexusTokens.innerCardFill(theme)
-    val border = if (accentHighlight) NexusTokens.activeTileBorder(theme) else NexusTokens.borderColor(theme)
     val fg = when {
         !enabled -> theme.textSecondary.copy(alpha = 0.5f)
         accentHighlight -> theme.primary
@@ -265,7 +274,13 @@ fun NexusSecondaryButton(
         modifier = modifier
             .clip(shape)
             .background(bg)
-            .border(1.dp, border, shape)
+            .then(
+                if (accentHighlight) {
+                    Modifier.border(1.dp, NexusTokens.glassBorderBrush(theme, accentTint = true), shape)
+                } else {
+                    Modifier.border(1.dp, NexusTokens.borderColor(theme), shape)
+                }
+            )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,

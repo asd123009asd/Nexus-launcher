@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,7 +79,6 @@ fun MediaCenterOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
                     .navigationBarsPadding()
                     .displayCutoutPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -146,18 +145,24 @@ fun MediaCenterOverlay(
                         title = mediaState.album.ifBlank { "Now Playing" },
                         subtitle = mediaState.packageName
                     ) {
+                        val albumArtBitmap = remember(mediaState.albumArt) {
+                            mediaState.albumArt?.asImageBitmap()
+                        }
+                        val artBorderBrush = remember(theme, mediaState.isPlaying) {
+                            NexusTokens.glassBorderBrush(theme, accentTint = mediaState.isPlaying)
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(220.dp)
                                 .clip(RoundedCornerShape(22.dp))
                                 .background(NexusTokens.innerCardFill(theme))
-                                .border(1.dp, NexusTokens.borderColor(theme), RoundedCornerShape(22.dp)),
+                                .border(1.dp, artBorderBrush, RoundedCornerShape(22.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (mediaState.albumArt != null) {
+                            if (albumArtBitmap != null) {
                                 Image(
-                                    bitmap = mediaState.albumArt.asImageBitmap(),
+                                    bitmap = albumArtBitmap,
                                     contentDescription = mediaState.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()

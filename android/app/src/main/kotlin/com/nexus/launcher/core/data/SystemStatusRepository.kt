@@ -16,8 +16,10 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
+import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 
+@Immutable
 data class DeviceStatus(
     // Preserved Phase 1/2 fields
     val batteryPercent: Int = 0,

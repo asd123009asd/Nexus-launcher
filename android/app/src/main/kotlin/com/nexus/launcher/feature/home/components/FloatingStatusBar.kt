@@ -53,8 +53,15 @@ fun FloatingStatusBar(
     val theme = LocalNexusThemeSpec.current
     val appearance = LocalNexusAppearance.current
     val islandShape = RoundedCornerShape(NexusTokens.StatusCornerRadius)
-    val glassBg = NexusTokens.glassSurface(theme, appearance.surfaceOpacity)
-    val borderColor = NexusTokens.borderColor(theme)
+    val glassBgBrush = remember(theme, appearance.surfaceOpacity) {
+        NexusTokens.dockSurfaceBrush(theme, appearance.surfaceOpacity)
+    }
+    val leftBorderBrush = remember(theme, unreadNotificationCount > 0) {
+        NexusTokens.glassBorderBrush(theme, accentTint = unreadNotificationCount > 0)
+    }
+    val rightBorderBrush = remember(theme) {
+        NexusTokens.glassBorderBrush(theme, accentTint = false)
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -65,8 +72,8 @@ fun FloatingStatusBar(
         Row(
             modifier = Modifier
                 .clip(islandShape)
-                .background(glassBg)
-                .border(1.dp, borderColor, islandShape)
+                .background(glassBgBrush)
+                .border(1.dp, leftBorderBrush, islandShape)
                 .semantics { contentDescription = "Open notification center" }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -123,8 +130,8 @@ fun FloatingStatusBar(
         Row(
             modifier = Modifier
                 .clip(islandShape)
-                .background(glassBg)
-                .border(1.dp, borderColor, islandShape)
+                .background(glassBgBrush)
+                .border(1.dp, rightBorderBrush, islandShape)
                 .semantics { contentDescription = "Open control center" }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

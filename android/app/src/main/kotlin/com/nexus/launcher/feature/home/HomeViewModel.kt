@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -57,6 +58,8 @@ import com.nexus.launcher.core.theme.SavedCustomTheme
 import com.nexus.launcher.core.theme.ThemeMode
 import com.nexus.launcher.core.theme.ThemePresets
 import com.nexus.launcher.feature.settings.SettingsCategory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,14 +68,17 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.util.UUID
 
+@Immutable
 data class DockAppItem(
     val app: LaunchableApp,
     val icon: ImageBitmap?
 )
 
+@Immutable
 data class HomeUiState(
     // Preserved Phase 1 & 2 state
     val now: LocalDateTime = LocalDateTime.now(),
@@ -148,6 +154,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var lastWeatherLocation: WeatherLocationConfig? = null
+    private var clockJob: Job? = null
     @Volatile
     private var isForeground: Boolean = true
 
@@ -175,6 +182,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        clockJob?.cancel()
+        clockJob = null
         packageReceiver.unregister(getApplication())
         super.onCleared()
     }
@@ -252,40 +261,51 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setForeground(foreground: Boolean) {
+        if (isForeground == foreground && (if (foreground) clockJob?.isActive == true else clockJob == null)) {
+            return
+        }
         isForeground = foreground
         if (foreground) {
             refreshSystemStatus()
             refreshMedia()
+            startClockLoop()
+        } else {
+            clockJob?.cancel()
+            clockJob = null
         }
     }
 
     private fun startClockLoop() {
-        viewModelScope.launch {
-            while (isActive) {
+        clockJob?.cancel()
+        clockJob = viewModelScope.launch {
+            while (isActive && isForeground) {
                 val p5 = _uiState.value.phase5
-                if (isForeground) {
-                    val now = LocalDateTime.now()
-                    val shouldPollTelemetry = p5.monitorRefresh != MonitorRefreshInterval.PAUSED
-                    val updatedStatus = if (shouldPollTelemetry) {
-                        statusRepository.readCurrentStatus().also { monitorHistory.record(it) }
-                    } else {
-                        _uiState.value.status
-                    }
-                    val updatedMedia = if (p5.privacy.mediaCenterEnabled) {
-                        mediaRepository.readPlaybackState()
-                    } else {
-                        MediaPlaybackState(hasPermission = mediaRepository.hasNotificationListenerAccess())
-                    }
-                    _uiState.update {
-                        it.copy(
-                            now = now,
-                            status = updatedStatus,
-                            mediaState = updatedMedia
-                        )
-                    }
-                    refreshAutomationEvaluations(apply = p5.privacy.automationEnabled)
+                val now = LocalDateTime.now()
+                val shouldPollTelemetry = p5.monitorRefresh != MonitorRefreshInterval.PAUSED
+                val readMedia = p5.privacy.mediaCenterEnabled
+                val fallbackMediaAccess = if (!readMedia) {
+                    withContext(Dispatchers.IO) { mediaRepository.hasNotificationListenerAccess() }
+                } else {
+                    false
                 }
-                val waitMs = if (isForeground) (p5.monitorRefresh.intervalMs ?: 20_000L) else 30_000L
+                val (updatedStatus, updatedMedia) = withContext(Dispatchers.IO) {
+                    val status = if (shouldPollTelemetry) statusRepository.readCurrentStatus() else null
+                    val media = if (readMedia) mediaRepository.readPlaybackState() else null
+                    status to media
+                }
+                if (updatedStatus != null) {
+                    monitorHistory.record(updatedStatus)
+                }
+                val resolvedMedia = updatedMedia ?: MediaPlaybackState(hasPermission = fallbackMediaAccess)
+                _uiState.update {
+                    it.copy(
+                        now = now,
+                        status = updatedStatus ?: it.status,
+                        mediaState = resolvedMedia
+                    )
+                }
+                refreshAutomationEvaluations(apply = p5.privacy.automationEnabled)
+                val waitMs = p5.monitorRefresh.intervalMs ?: 20_000L
                 delay(waitMs)
             }
         }
@@ -298,6 +318,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             populateDock(installed, _uiState.value.settings.dockPackagesOrdered)
         }
     }
+
+    fun getCachedIcon(packageName: String): ImageBitmap? =
+        appRepository.getCachedIcon(packageName)
 
     suspend fun loadIconBitmap(packageName: String): ImageBitmap? =
         appRepository.loadIconBitmap(packageName)
@@ -320,18 +343,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshSystemStatus() {
-        val status = statusRepository.readCurrentStatus()
-        monitorHistory.record(status)
-        _uiState.update { it.copy(status = status) }
+        viewModelScope.launch {
+            val status = withContext(Dispatchers.IO) { statusRepository.readCurrentStatus() }
+            monitorHistory.record(status)
+            _uiState.update { it.copy(status = status) }
+        }
     }
 
     fun refreshMedia() {
-        val media = if (_uiState.value.phase5.privacy.mediaCenterEnabled) {
-            mediaRepository.readPlaybackState()
-        } else {
-            MediaPlaybackState(hasPermission = mediaRepository.hasNotificationListenerAccess())
+        val enabled = _uiState.value.phase5.privacy.mediaCenterEnabled
+        viewModelScope.launch {
+            val media = withContext(Dispatchers.IO) {
+                if (enabled) {
+                    mediaRepository.readPlaybackState()
+                } else {
+                    MediaPlaybackState(hasPermission = mediaRepository.hasNotificationListenerAccess())
+                }
+            }
+            _uiState.update { it.copy(mediaState = media) }
         }
-        _uiState.update { it.copy(mediaState = media) }
     }
 
     fun refreshContactsPermission() {
@@ -343,8 +373,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshDiagnostics() {
-        _uiState.update {
-            it.copy(diagnostics = DeviceDiagnosticsCollector.collect(getApplication(), nexusApp))
+        viewModelScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                DeviceDiagnosticsCollector.collect(getApplication(), nexusApp)
+            }
+            _uiState.update { it.copy(diagnostics = report) }
         }
     }
 

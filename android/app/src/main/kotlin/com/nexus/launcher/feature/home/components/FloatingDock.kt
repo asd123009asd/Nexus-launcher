@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -27,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -34,15 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nexus.launcher.core.data.DockAdvancedConfig
@@ -92,67 +91,91 @@ fun FloatingDock(
     var draggingIndex by remember { mutableIntStateOf(-1) }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     val slotPx = with(LocalDensity.current) { (resolvedIconSize + resolvedSpacing).dp.toPx() }
+    val glassSurfaceBrush = remember(theme, resolvedOpacity, bgStyle) {
+        if (bgStyle == DockBackgroundStyle.GLASS) NexusTokens.dockSurfaceBrush(theme, resolvedOpacity) else null
+    }
+    val glassBorderBrush = remember(theme, borderWidth, bgStyle) {
+        if (borderWidth > 0.dp && bgStyle == DockBackgroundStyle.GLASS) {
+            NexusTokens.glassBorderBrush(theme, accentTint = true)
+        } else null
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 440.dp)
             .heightIn(min = resolvedHeight.dp)
-            .shadow(shadowDp, shape, ambientColor = theme.background, spotColor = theme.background)
-            .clip(shape)
-            .background(bgColor)
             .then(
-                if (borderWidth > 0.dp) Modifier.border(borderWidth, NexusTokens.borderColor(theme), shape)
-                else Modifier
+                if (shadowDp > 0.dp && bgStyle != DockBackgroundStyle.MINIMAL) {
+                    Modifier.shadow(shadowDp, shape, ambientColor = theme.background, spotColor = theme.background)
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .then(
+                if (glassSurfaceBrush != null) Modifier.background(glassSurfaceBrush)
+                else Modifier.background(bgColor)
+            )
+            .then(
+                when {
+                    borderWidth <= 0.dp -> Modifier
+                    glassBorderBrush != null -> Modifier.border(borderWidth, glassBorderBrush, shape)
+                    else -> Modifier.border(borderWidth, NexusTokens.borderColor(theme), shape)
+                }
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(resolvedSpacing.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEachIndexed { index, item ->
-            val isDragging = draggingIndex == index
-            Box(
-                modifier = Modifier
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .offset { IntOffset(if (isDragging) dragOffsetX.roundToInt() else 0, 0) }
-                    .pointerInput(items.size, index, slotPx) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                draggingIndex = index
-                                dragOffsetX = 0f
-                            },
-                            onDragEnd = {
-                                draggingIndex = -1
-                                dragOffsetX = 0f
-                            },
-                            onDragCancel = {
-                                draggingIndex = -1
-                                dragOffsetX = 0f
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                dragOffsetX += dragAmount.x
-                                if (slotPx > 0f) {
-                                    val shift = (dragOffsetX / slotPx).roundToInt()
-                                    val target = (index + shift).coerceIn(0, items.lastIndex)
-                                    if (target != index) {
-                                        onReorder(index, target)
-                                        draggingIndex = target
-                                        dragOffsetX = 0f
+            key(item.app.packageName) {
+                val isDragging = draggingIndex == index
+                Box(
+                    modifier = Modifier
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer {
+                            translationX = if (isDragging) dragOffsetX else 0f
+                        }
+                        .pointerInput(items.size, index, slotPx) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    draggingIndex = index
+                                    dragOffsetX = 0f
+                                },
+                                onDragEnd = {
+                                    draggingIndex = -1
+                                    dragOffsetX = 0f
+                                },
+                                onDragCancel = {
+                                    draggingIndex = -1
+                                    dragOffsetX = 0f
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragOffsetX += dragAmount.x
+                                    if (slotPx > 0f) {
+                                        val shift = (dragOffsetX / slotPx).roundToInt()
+                                        val target = (index + shift).coerceIn(0, items.lastIndex)
+                                        if (target != index) {
+                                            onReorder(index, target)
+                                            draggingIndex = target
+                                            dragOffsetX = 0f
+                                        }
                                     }
                                 }
-                            }
-                        )
-                    }
-            ) {
-                DockAppTile(
-                    item = item,
-                    iconSizeDp = resolvedIconSize,
-                    showLabel = showLabels,
-                    isDragging = isDragging,
-                    bounceEnabled = bounceEnabled,
-                    onClick = { onAppClick(item.app.packageName) }
-                )
+                            )
+                        }
+                ) {
+                    DockAppTile(
+                        item = item,
+                        iconSizeDp = resolvedIconSize,
+                        showLabel = showLabels,
+                        isDragging = isDragging,
+                        bounceEnabled = bounceEnabled,
+                        onClick = { onAppClick(item.app.packageName) }
+                    )
+                }
             }
         }
 
@@ -185,7 +208,7 @@ private fun DockAppTile(
             pressed -> 0.89f
             else -> 1f
         },
-        animationSpec = MotionEngine.floatSpec(motion.config, motion.systemScale),
+        animationSpec = MotionEngine.tileScaleSpec(motion.config, motion.systemScale),
         label = "dock-app-scale"
     )
     val iconShape = RoundedCornerShape((iconSizeDp * 0.30f).dp)
@@ -197,7 +220,13 @@ private fun DockAppTile(
         Box(
             modifier = Modifier
                 .size(iconSizeDp.dp)
-                .scale(scale)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    shadowElevation = if (isDragging) 12.dp.toPx() else 0f
+                    shape = iconShape
+                    clip = false
+                }
                 .clip(iconShape)
                 .background(NexusTokens.innerCardFill(theme))
                 .border(1.dp, NexusTokens.borderColor(theme), iconShape)
@@ -249,7 +278,7 @@ private fun DockDrawerTrigger(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && bounceEnabled) 0.89f else 1f,
-        animationSpec = MotionEngine.floatSpec(motion.config, motion.systemScale),
+        animationSpec = MotionEngine.tileScaleSpec(motion.config, motion.systemScale),
         label = "dock-drawer-scale"
     )
     val shape = RoundedCornerShape((iconSizeDp * 0.30f).dp)
@@ -261,10 +290,13 @@ private fun DockDrawerTrigger(
         Box(
             modifier = Modifier
                 .size(iconSizeDp.dp)
-                .scale(scale)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .clip(shape)
                 .background(theme.primary.copy(alpha = NexusTokens.DrawerTriggerBgAlpha))
-                .border(1.dp, theme.primary.copy(alpha = NexusTokens.DrawerTriggerBorderAlpha), shape)
+                .border(1.dp, NexusTokens.glassBorderBrush(theme, accentTint = true), shape)
                 .semantics { contentDescription = "Open app drawer" }
                 .clickable(
                     interactionSource = interactionSource,

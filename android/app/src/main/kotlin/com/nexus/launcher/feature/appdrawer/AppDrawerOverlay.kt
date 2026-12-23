@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -94,6 +93,7 @@ fun AppDrawerOverlay(
     onSortChange: (DrawerSortOrder) -> Unit,
     onToggleShowHidden: () -> Unit,
     onLoadIcon: suspend (String) -> ImageBitmap?,
+    onGetCachedIcon: (String) -> ImageBitmap? = { null },
     onLaunchApp: (LaunchableApp) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onToggleDock: (String) -> Unit,
@@ -106,7 +106,16 @@ fun AppDrawerOverlay(
 ) {
     var contextApp by remember { mutableStateOf<LaunchableApp?>(null) }
 
-    val visibleApps = remember(apps, settings, searchQuery, selectedCategory, showHiddenOnly) {
+    val visibleApps = remember(
+        apps,
+        searchQuery,
+        selectedCategory,
+        showHiddenOnly,
+        settings.hiddenPackages,
+        settings.sortOrder,
+        settings.recentLaunchedPackages,
+        settings.favoritePackages
+    ) {
         val pool = if (showHiddenOnly) {
             apps.filter { it.packageName in settings.hiddenPackages }
         } else {
@@ -157,6 +166,12 @@ fun AppDrawerOverlay(
     val theme = LocalNexusThemeSpec.current
     val borderColor = NexusTokens.borderColor(theme)
     val innerFill = NexusTokens.innerCardFill(theme)
+    val searchCardBrush = remember(theme) { NexusTokens.cardSurfaceBrush(theme, 0.84f) }
+    val searchBorderBrush = remember(theme, searchQuery.isNotEmpty()) {
+        NexusTokens.glassBorderBrush(theme, accentTint = searchQuery.isNotEmpty())
+    }
+    val activeChipBrush = remember(theme) { NexusTokens.activeTileBrush(theme) }
+    val activeChipBorderBrush = remember(theme) { NexusTokens.glassBorderBrush(theme, accentTint = true) }
 
     AnimatedVisibility(
         visible = visible,
@@ -174,7 +189,6 @@ fun AppDrawerOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
                     .navigationBarsPadding()
                     .displayCutoutPadding()
                     .imePadding()
@@ -226,8 +240,8 @@ fun AppDrawerOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(searchShape)
-                        .background(innerFill)
-                        .border(1.dp, borderColor, searchShape)
+                        .background(searchCardBrush)
+                        .border(1.dp, searchBorderBrush, searchShape)
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -289,7 +303,11 @@ fun AppDrawerOverlay(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        items(suggestions) { label ->
+                        items(
+                            items = suggestions,
+                            key = { "sug_$it" },
+                            contentType = { "suggestion_chip" }
+                        ) { label ->
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(NexusTokens.ChipCornerRadius))
@@ -342,7 +360,11 @@ fun AppDrawerOverlay(
                 if (nonAppResults.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(nonAppResults, key = { it.id }) { res ->
+                        items(
+                            items = nonAppResults,
+                            key = { it.id },
+                            contentType = { "smart_result" }
+                        ) { res ->
                             Column(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
@@ -376,20 +398,23 @@ fun AppDrawerOverlay(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(AppCategory.entries) { category ->
+                    items(
+                        items = AppCategory.entries,
+                        key = { it.name },
+                        contentType = { "category_tab" }
+                    ) { category ->
                         val active = category == selectedCategory
                         val tabShape = RoundedCornerShape(NexusTokens.ChipCornerRadius)
                         Box(
                             modifier = Modifier
                                 .clip(tabShape)
-                                .background(
-                                    if (active) NexusTokens.activeTileFill(theme)
-                                    else innerFill
+                                .then(
+                                    if (active) Modifier.background(activeChipBrush)
+                                    else Modifier.background(innerFill)
                                 )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (active) NexusTokens.activeTileBorder(theme) else borderColor,
-                                    shape = tabShape
+                                .then(
+                                    if (active) Modifier.border(1.dp, activeChipBorderBrush, tabShape)
+                                    else Modifier.border(1.dp, borderColor, tabShape)
                                 )
                                 .clickable { onCategoryChange(category) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -443,6 +468,7 @@ fun AppDrawerOverlay(
                                     app = app,
                                     iconSizeDp = settings.drawerIconSizeDp,
                                     showLabel = settings.showDrawerLabels,
+                                    onGetCachedIcon = onGetCachedIcon,
                                     onLoadIcon = onLoadIcon,
                                     onClick = { onLaunchApp(app) },
                                     onLongClick = { contextApp = app }
@@ -496,11 +522,16 @@ fun AppDrawerOverlay(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        items(visibleApps, key = { it.packageName }) { app ->
+                        items(
+                            items = visibleApps,
+                            key = { it.packageName },
+                            contentType = { "drawer_app" }
+                        ) { app ->
                             DrawerAppItem(
                                 app = app,
                                 iconSizeDp = settings.drawerIconSizeDp,
                                 showLabel = settings.showDrawerLabels,
+                                onGetCachedIcon = onGetCachedIcon,
                                 onLoadIcon = onLoadIcon,
                                 onClick = {
                                     if (searchQuery.isNotBlank()) onSubmitSearch(searchQuery)
@@ -597,14 +628,17 @@ private fun DrawerAppItem(
     app: LaunchableApp,
     iconSizeDp: Int,
     showLabel: Boolean,
+    onGetCachedIcon: (String) -> ImageBitmap?,
     onLoadIcon: suspend (String) -> ImageBitmap?,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val theme = LocalNexusThemeSpec.current
-    var icon by remember(app.packageName) { mutableStateOf<ImageBitmap?>(null) }
+    var icon by remember(app.packageName) { mutableStateOf(onGetCachedIcon(app.packageName)) }
     LaunchedEffect(app.packageName) {
-        icon = onLoadIcon(app.packageName)
+        if (icon == null) {
+            icon = onLoadIcon(app.packageName)
+        }
     }
 
     val shape = RoundedCornerShape((iconSizeDp * 0.30f).dp)

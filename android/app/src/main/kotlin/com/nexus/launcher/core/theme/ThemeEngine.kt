@@ -157,7 +157,41 @@ object ThemePresets {
         borderArgb = 0x1FD9F2E4
     )
 
+    // Phase 7 Hyprland / end4-pC inspired AMOLED preset (Electric Purple · Neon Lavender · Cyan)
+    val HyprlandEnd4 = NexusThemeSpec(
+        id = "hyprland_end4",
+        name = "Hyprland end4",
+        isDark = true,
+        primaryArgb = 0xFF9D7CF8,
+        secondaryArgb = 0xFFC4A7FF,
+        accentArgb = 0xFF62D8F5,
+        backgroundArgb = 0xFF040407,
+        surfaceArgb = 0xFF0D0E16,
+        elevatedSurfaceArgb = 0xFF161826,
+        textPrimaryArgb = 0xFFF4F3FA,
+        textSecondaryArgb = 0xFF9FA3BA,
+        borderArgb = 0x24C4A7FF
+    )
+
+    // Phase 7 TokyoNight / Wayland charcoal preset (Soft Blue · Cyan · Controlled Magenta)
+    val CyberCharcoal = NexusThemeSpec(
+        id = "cyber_charcoal",
+        name = "Cyber Charcoal",
+        isDark = true,
+        primaryArgb = 0xFF7AA2F7,
+        secondaryArgb = 0xFF7DCFFF,
+        accentArgb = 0xFFBB9AF7,
+        backgroundArgb = 0xFF08090E,
+        surfaceArgb = 0xFF11131C,
+        elevatedSurfaceArgb = 0xFF1A1E2D,
+        textPrimaryArgb = 0xFFE9EEF8,
+        textSecondaryArgb = 0xFF95A0BA,
+        borderArgb = 0x227AA2F7
+    )
+
     val all: List<NexusThemeSpec> = listOf(
+        HyprlandEnd4,
+        CyberCharcoal,
         AmoledBlack,
         DeepDark,
         MaterialDark,

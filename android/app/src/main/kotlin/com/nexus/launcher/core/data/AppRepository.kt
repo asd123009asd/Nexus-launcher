@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.LruCache
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ enum class AppCategory(val label: String) {
     SYSTEM("System")
 }
 
+@Immutable
 data class LaunchableApp(
     val label: String,
     val packageName: String,

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -110,6 +109,12 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val HOME_TIME_24H: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val HOME_TIME_12H: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm")
+private val HOME_PERIOD_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("a")
+private val HOME_SHORT_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
+private val HOME_FULL_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d")
+
 @Immutable
 private data class HomeClockLabels(
     val timeText: String,
@@ -123,18 +128,17 @@ private fun rememberHomeClockLabels(
     now: LocalDateTime,
     clock24Hour: Boolean
 ): HomeClockLabels {
-    val timePattern = if (clock24Hour) "HH:mm" else "h:mm"
-    val timeText = remember(now, timePattern) {
-        now.format(DateTimeFormatter.ofPattern(timePattern))
+    val timeText = remember(now, clock24Hour) {
+        now.format(if (clock24Hour) HOME_TIME_24H else HOME_TIME_12H)
     }
     val periodText = remember(now, clock24Hour) {
-        if (clock24Hour) "" else now.format(DateTimeFormatter.ofPattern("a"))
+        if (clock24Hour) "" else now.format(HOME_PERIOD_FMT)
     }
     val shortDate = remember(now) {
-        now.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+        now.format(HOME_SHORT_DATE_FMT)
     }
     val fullDate = remember(now) {
-        now.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
+        now.format(HOME_FULL_DATE_FMT)
     }
     return HomeClockLabels(
         timeText = timeText,
@@ -200,19 +204,21 @@ fun HomeScreen(
 
     // Faithful demo wallpaper scrim: clean dim overlay so Obsidian Ridges & custom walls stay vivid.
     val dimOverlay = NexusTokens.wallpaperDimOverlay(theme, appearance.backgroundDim)
-    val bottomFeather = if (theme.isDark) {
-        Brush.verticalGradient(
-            colors = listOf(Color.Transparent, Color.Transparent, theme.background.copy(alpha = 0.22f))
-        )
-    } else {
-        Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Transparent))
+    val bottomFeather = remember(theme.isDark, theme.background) {
+        if (theme.isDark) {
+            Brush.verticalGradient(
+                colors = listOf(Color.Transparent, Color.Transparent, theme.background.copy(alpha = 0.22f))
+            )
+        } else {
+            null
+        }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(dimOverlay)
-            .background(bottomFeather)
+            .then(if (dimOverlay != Color.Transparent) Modifier.background(dimOverlay) else Modifier)
+            .then(if (bottomFeather != null) Modifier.background(bottomFeather) else Modifier)
             .pointerInput(anyOverlayOpen, state.isEditMode, gestures, edgeGuardPx) {
                 if (anyOverlayOpen || state.isEditMode) return@pointerInput
                 detectVerticalDragGestures(
@@ -321,7 +327,6 @@ private fun HomeMainCanvas(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .navigationBarsPadding()
             .displayCutoutPadding()
             .padding(horizontal = layout.pageMarginDp.dp, vertical = 12.dp),
@@ -395,6 +400,7 @@ private fun HomeMainCanvas(
                 else -> FavoritesHomePage(
                     favorites = favoriteApps,
                     layout = layout,
+                    onGetCachedIcon = actions.drawerAndDock.onGetCachedIcon,
                     onLoadIcon = actions.drawerAndDock.onLoadIcon,
                     onLaunchApp = actions.drawerAndDock.onLaunchApp,
                     onRemoveFavorite = actions.drawerAndDock.onToggleFavorite,
@@ -809,6 +815,7 @@ private fun HomeAppDrawerHost(
         onSortChange = actions.drawerAndDock.onSortChange,
         onToggleShowHidden = actions.drawerAndDock.onToggleShowHidden,
         onLoadIcon = actions.drawerAndDock.onLoadIcon,
+        onGetCachedIcon = actions.drawerAndDock.onGetCachedIcon,
         onLaunchApp = { app -> actions.drawerAndDock.onLaunchApp(app.packageName) },
         onToggleFavorite = actions.drawerAndDock.onToggleFavorite,
         onToggleDock = actions.drawerAndDock.onToggleDockPin,
@@ -849,8 +856,15 @@ private fun HeroClockHomePage(
     val theme = LocalNexusThemeSpec.current
     val appearance = LocalNexusAppearance.current
     val searchShape = RoundedCornerShape(NexusTokens.SearchCornerRadius)
-    val widgetBg = NexusTokens.widgetSurface(theme, appearance.surfaceOpacity)
-    val borderColor = NexusTokens.borderColor(theme)
+    val widgetBgBrush = remember(theme, appearance.surfaceOpacity) {
+        NexusTokens.cardSurfaceBrush(theme, appearance.surfaceOpacity)
+    }
+    val glassBorderBrush = remember(theme) {
+        NexusTokens.glassBorderBrush(theme, accentTint = false)
+    }
+    val searchBorderBrush = remember(theme) {
+        NexusTokens.glassBorderBrush(theme, accentTint = true)
+    }
 
     Column(
         modifier = Modifier
@@ -922,8 +936,8 @@ private fun HeroClockHomePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(searchShape)
-                .background(NexusTokens.glassSurface(theme, appearance.surfaceOpacity))
-                .border(appearance.borderThicknessDp.dp, borderColor, searchShape)
+                .background(widgetBgBrush)
+                .border(appearance.borderThicknessDp.dp, searchBorderBrush, searchShape)
                 .semantics { contentDescription = "Search applications" }
                 .clickable(onClick = onOpenDrawer)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -977,22 +991,22 @@ private fun HeroClockHomePage(
             ) {
                 HomeWeatherMiniCard(
                     weatherState = weatherState,
-                    bgColor = widgetBg,
-                    borderColor = borderColor,
+                    bgBrush = widgetBgBrush,
+                    borderBrush = glassBorderBrush,
                     onClick = onOpenWidgetsPage,
                     modifier = Modifier.weight(1f)
                 )
                 HomeBatteryMiniCard(
                     status = status,
-                    bgColor = widgetBg,
-                    borderColor = borderColor,
+                    bgBrush = widgetBgBrush,
+                    borderBrush = glassBorderBrush,
                     modifier = Modifier.weight(1f)
                 )
             }
             HomeMusicMiniCard(
                 mediaState = mediaState,
-                bgColor = widgetBg,
-                borderColor = borderColor,
+                bgBrush = widgetBgBrush,
+                borderBrush = glassBorderBrush,
                 onOpenMediaCenter = onOpenMediaCenter,
                 onRequestMediaAccess = onRequestMediaAccess,
                 onPrev = onMediaPrev,
@@ -1006,8 +1020,8 @@ private fun HeroClockHomePage(
 @Composable
 private fun HomeWeatherMiniCard(
     weatherState: WeatherUiState,
-    bgColor: Color,
-    borderColor: Color,
+    bgBrush: Brush,
+    borderBrush: Brush,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1018,8 +1032,8 @@ private fun HomeWeatherMiniCard(
         modifier = modifier
             .height(106.dp)
             .clip(shape)
-            .background(bgColor)
-            .border(1.dp, borderColor, shape)
+            .background(bgBrush)
+            .border(1.dp, borderBrush, shape)
             .clickable(onClick = onClick)
             .padding(NexusTokens.WidgetPadding),
         verticalArrangement = Arrangement.SpaceBetween
@@ -1113,8 +1127,8 @@ private fun HomeWeatherMiniCard(
 @Composable
 private fun HomeBatteryMiniCard(
     status: DeviceStatus,
-    bgColor: Color,
-    borderColor: Color,
+    bgBrush: Brush,
+    borderBrush: Brush,
     modifier: Modifier = Modifier
 ) {
     val theme = LocalNexusThemeSpec.current
@@ -1124,8 +1138,8 @@ private fun HomeBatteryMiniCard(
         modifier = modifier
             .height(106.dp)
             .clip(shape)
-            .background(bgColor)
-            .border(1.dp, borderColor, shape)
+            .background(bgBrush)
+            .border(1.dp, borderBrush, shape)
             .padding(NexusTokens.WidgetPadding),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1162,8 +1176,8 @@ private fun HomeBatteryMiniCard(
 @Composable
 private fun HomeMusicMiniCard(
     mediaState: MediaPlaybackState,
-    bgColor: Color,
-    borderColor: Color,
+    bgBrush: Brush,
+    borderBrush: Brush,
     onOpenMediaCenter: () -> Unit,
     onRequestMediaAccess: () -> Unit,
     onPrev: () -> Unit,
@@ -1177,8 +1191,8 @@ private fun HomeMusicMiniCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(bgColor)
-            .border(1.dp, borderColor, shape)
+            .background(bgBrush)
+            .border(1.dp, borderBrush, shape)
             .clickable(
                 onClick = if (mediaState.hasPermission) onOpenMediaCenter else onRequestMediaAccess
             )
@@ -1322,6 +1336,7 @@ private fun formatCompactMs(ms: Long): String {
 private fun FavoritesHomePage(
     favorites: List<LaunchableApp>,
     layout: HomeLayoutConfig,
+    onGetCachedIcon: (String) -> ImageBitmap? = { null },
     onLoadIcon: suspend (String) -> ImageBitmap?,
     onLaunchApp: (String) -> Unit,
     onRemoveFavorite: (String) -> Unit,
@@ -1370,9 +1385,17 @@ private fun FavoritesHomePage(
                 verticalArrangement = Arrangement.spacedBy(layout.verticalSpacingDp.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                items(favorites, key = { it.packageName }) { app ->
-                    var icon by remember(app.packageName) { mutableStateOf<ImageBitmap?>(null) }
-                    LaunchedEffect(app.packageName) { icon = onLoadIcon(app.packageName) }
+                items(
+                    items = favorites,
+                    key = { it.packageName },
+                    contentType = { "favorite_app" }
+                ) { app ->
+                    var icon by remember(app.packageName) { mutableStateOf(onGetCachedIcon(app.packageName)) }
+                    LaunchedEffect(app.packageName) {
+                        if (icon == null) {
+                            icon = onLoadIcon(app.packageName)
+                        }
+                    }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
